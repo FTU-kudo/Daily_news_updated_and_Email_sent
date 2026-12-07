@@ -1,0 +1,134 @@
+/* ===================================================================
+   Daily News Briefing — design tokens
+   Hướng thiết kế: Quiet Intelligence / Editorial Briefing
+   Mọi màu, cỡ chữ, khoảng cách, bo góc, bóng đổ của giao diện đều lấy
+   từ tệp này. Không hard-code màu trong component.
+   =================================================================== */
+:root {
+  /* ── Colors ── */
+  --color-bg:               #FFFFFF;
+  --color-surface:          #F8FAFC;
+  --color-surface-raised:   #FFFFFF;
+  --color-surface-sunken:   #F1F5F9;
+  --color-border:           #E2E8F0;
+  --color-border-subtle:    #F1F5F9;
+
+  --color-text-primary:     #0F172A;
+  --color-text-secondary:   #475569;
+  --color-text-muted:       #64748B; /* 4.76:1 trên trắng — đạt WCAG AA cho body */
+  --color-text-faint:       #94A3B8; /* chỉ dùng cho icon / dấu phân cách, không dùng cho chữ */
+
+  --color-accent:           #1E4B7A; /* deep editorial navy */
+  --color-accent-subtle:    #E8EEF5;
+  --color-accent-text:      #1E4B7A;
+  --color-accent-hover:     #17395D; /* accent darken ~9% cho hover */
+  --color-on-accent:        #FFFFFF;
+
+  /* Semantic */
+  --color-success:          #0F766E;
+  --color-warning:          #B45309;
+  --color-danger:           #B91C1C;
+
+  /* Chọn văn bản / tô sáng kết quả tìm kiếm */
+  --color-mark:             #FDF0C8;
+  --color-mark-ink:         #0F172A;
+
+  /* ── Typography ── */
+  --font-sans: "Inter", "Geist", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Noto Serif", "Source Serif 4", "Iowan Old Style", Palatino, Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --text-xs:   11px;   /* metadata, nhãn */
+  --text-sm:   12px;   /* phụ chú, helper */
+  --text-base: 13px;   /* body nhỏ / summary dày */
+  --text-md:   14px;   /* body */
+  --text-lg:   16px;   /* item headline nhỏ */
+  --text-xl:   18px;   /* section title */
+  --text-2xl:  24px;   /* page subhead */
+  --text-3xl:  32px;   /* page headline / date */
+
+  --leading-tight:   1.25;
+  --leading-snug:    1.35;
+  --leading-normal:  1.5;
+  --leading-relaxed: 1.65;
+
+  --tracking-tight:  -0.02em;
+  --tracking-normal: 0;
+  --tracking-wide:   0.04em;
+  --tracking-wider:  0.08em;
+
+  --weight-regular: 400;
+  --weight-medium:  500;
+  --weight-semi:    600;
+  --weight-bold:    700;
+
+  /* ── Spacing (4px base) ── */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ── Radius ── */
+  --radius-sm:  4px;
+  --radius-md:  6px;
+  --radius-lg:  8px;
+  --radius-xl:  12px;
+  --radius-max: 999px; /* chỉ dùng cho vòng tròn / dot, không dùng cho button */
+
+  /* ── Shadow (cực tiết chế: chỉ cho phần tử nổi) ── */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-pop: 0 12px 32px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06);
+
+  /* ── Layout ── */
+  --layout-max:  1280px;
+  --sidebar-w:   272px;
+  --read-max:    780px;   /* bề rộng vùng đọc thoải mái */
+  --bar-h:       60px;    /* Global bar */
+  --focus-ring:  2px solid var(--color-accent);
+
+  /* ── Motion ── */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+}
+
+/* Chế độ tối: chỉ đổi giá trị token, component không cần biết. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg:             #0B1220;
+    --color-surface:        #111A2B;
+    --color-surface-raised: #131E31;
+    --color-surface-sunken: #16223A;
+    --color-border:         #22304A;
+    --color-border-subtle:  #1B2740;
+
+    --color-text-primary:   #E8EEF7;
+    --color-text-secondary: #B4C2D6;
+    --color-text-muted:     #8296B1;
+    --color-text-faint:     #52658A;
+
+    --color-accent:         #6E9DD0;
+    --color-accent-subtle:  #17263C;
+    --color-accent-text:    #9FC0E4;
+    --color-accent-hover:   #8AB4DE;
+    --color-on-accent:      #0B1220;
+
+    --color-success:        #4FD1C5;
+    --color-warning:        #E0A85F;
+    --color-danger:         #F08C8C;
+
+    --color-mark:           #4A3B12;
+    --color-mark-ink:       #F5EFD8;
+
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45);
+    --shadow-pop: 0 14px 36px rgba(0, 0, 0, 0.55);
+  }
+}
