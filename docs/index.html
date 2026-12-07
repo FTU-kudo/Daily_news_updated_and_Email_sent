@@ -721,11 +721,23 @@ function foldQuery(alts, accents) {
   return alts.map(function (terms) { return terms.map(function (t) { return fold(t, accents).text; }); });
 }
 
+    /* Ưu tiên tin vĩ mô - kinh tế - doanh nghiệp, đẩy tin xã hội / giải trí xuống cuối danh sách */
+  var KT_CAT = { "Kinh tế Vĩ mô": 1, "Kinh doanh": 1, "Doanh Nghiệp Quốc Tế": 1, "Vĩ Mô & Phố Wall": 1,
+                 "Trái phiếu": 1, "Vàng & Hàng hóa": 1, "Bất động sản": 1, "Quy định chứng khoán": 1,
+                 "Tiền tệ": 1, "Lãi suất": 1, "Doanh nghiệp": 1, "Chứng khoán": 1, "Tài chính ngân hàng": 1 };
+  var KT_RE = /(lãi suất|tỷ giá|lạm phát|gdp|ngân hàng|tín dụng|chứng khoán|cổ phiếu|trái phiếu|doanh nghiệp|doanh thu|lợi nhuận|đầu tư|thương mại|xuất khẩu|thuế|ngân sách|bất động sản|giá vàng|giá dầu|inflation|interest rate|tariff|fed|ecb|stocks?|bank|bond|earnings|revenue|profit|investment|merger|wall street)/i;
+  var XH_RE = /(huân chương|dũng cảm|áp thấp nhiệt đới|không khí lạnh|nắng nóng|mưa lớn|ngập lụt|lũ lụt|động đất|sạt lở|tử vong|thiệt mạng|tai nạn giao thông|án mạng|giết người|hầu tòa|phiên tòa|showbiz|nghệ sĩ|ca sĩ|diễn viên|hoa hậu|bóng đá|cầu thủ|thể thao|phim truyền hình|lễ hội|triển lãm quốc phòng|khí tài|tàu ngầm|du lịch|ẩm thực|đám cưới|kết hôn|ly hôn|shooter|shooting|murder|homicide|subway|chef|refugee|protest|funeral|celebrity|actor|actress|singer|wedding|divorce|weather|storm|flood|earthquake|wildfire|hurricane|typhoon|renames)/i;
+  function rankItem(it, secId) {
+    if (KT_CAT[it.category] || secId === "cafef" || secId === "cafebiz" || secId === "mediastack") return 0;
+    if (XH_RE.test(it.title || "")) return 3;
+    if (KT_RE.test((it.title || "") + " " + (it.summary || ""))) return 1;
+    return 2;
+  }
 /* Tìm trên cả bản tiếng Việt lẫn tiếng Anh, bất kể đang xem ngôn ngữ nào */
 function itemHay(it, accents) {
   const k = accents ? "_h1" : "_h0";
   if (it[k] === undefined) {
-    it[k] = fold([it.title, it.summary, it.category, it.source, it.title_en, it.summary_en, CAT_EN[it.category] || ""].join(" \n "), accents).text;
+  it[k] = fold([it.title, it.summary, it.category, it.source, it.title_en, it.summary_en, CAT_EN[it.category] || ""].join(" \n "), accents).text;
   }
   return it[k];
 }
@@ -1050,7 +1062,10 @@ async function renderDay(date) {
   const has = data.editions || {};
   const secs = (data.sections || []).map(function (s) {
     if (state.sec && s.id !== state.sec) return null;
-    const items = s.items.filter(function (it) { return !state.ed || it.ed === state.ed; });
+    const items = s.items.filter(function (it) { return !state.ed || it.ed === state.ed; })
+      .map(function (it, i) { return { it: it, i: i }; })
+      .sort(function (a, b) { return (rankItem(a.it, s.id) - rankItem(b.it, s.id)) || (a.i - b.i); })
+      .map(function (o) { return o.it; });
     return items.length ? { id: s.id, group: s.group, title: s.title, items: items } : null;
   }).filter(Boolean);
   const shownCount = secs.reduce(function (n, s) { return n + s.items.length; }, 0);

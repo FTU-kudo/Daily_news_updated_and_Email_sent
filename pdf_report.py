@@ -113,6 +113,13 @@ CHU = {
         "tong_quan_mo": "Bản tin này tổng hợp {n} tin từ {s} nguồn, chia thành {k} chuyên mục.",
         "tong_quan_dong": "Chuyên mục chính: {m}.",
         "tong_quan_tin_noi_bat": "Tiêu đề đáng chú ý",
+        "tom_tat_phan_1": "Tóm tắt tin trong nước",
+        "tom_tat_phan_2_phu": "PHẦN II · QUỐC TẾ",
+        "tom_tat_phan_2": "Tóm tắt tin thế giới",
+        "tom_tat_phan_1_phu": "PHẦN I · TRONG NƯỚC",
+        "tom_tat_trong": "{n} tin · {k} mục",
+        "tom_tat_rong": "Không có tin phù hợp trong phần này.",
+        "tom_tat_loc": "Đã lọc khỏi phần tóm tắt {n} tin xã hội / giải trí không phù hợp nhà đầu tư.",
         "tham_khao": "DANH MỤC BÀI BÁO GỐC",
         "tham_khao_ghichu": "Đường dẫn tới bài viết gốc của từng tin (bấm để mở).",
         "thong_tin_tao": "THÔNG TIN TẠO BÁO CÁO",
@@ -154,6 +161,13 @@ CHU = {
         "tong_quan_mo": "This briefing covers {n} items from {s} sources across {k} sections.",
         "tong_quan_dong": "Main sections: {m}.",
         "tong_quan_tin_noi_bat": "Headlines at a glance",
+        "tom_tat_phan_1": "Domestic news in brief",
+        "tom_tat_phan_2_phu": "PART 2 · INTERNATIONAL",
+        "tom_tat_phan_2": "World news in brief",
+        "tom_tat_phan_1_phu": "PART 1 · VIETNAM",
+        "tom_tat_trong": "{n} items · {k} sections",
+        "tom_tat_rong": "No relevant items in this part.",
+        "tom_tat_loc": "{n} social / entertainment items were left out of this summary as not relevant to investors.",
         "tham_khao": "ORIGINAL ARTICLE REFERENCES",
         "tham_khao_ghichu": "Direct links to the original article behind each item (clickable).",
         "thong_tin_tao": "REPORT GENERATION INFORMATION",
@@ -249,6 +263,119 @@ def ten_file_pdf(ngon_ngu, thoi_diem=None):
 # ----------------------------------------------------------------------
 # Chuyển kho dữ liệu -> cấu trúc báo cáo của MỘT ngôn ngữ
 # ----------------------------------------------------------------------
+# ----------------------------------------------------------------------
+# Sàng lọc theo đối tượng độc giả: doanh nhân, nhà đầu tư, chuyên gia kinh tế
+# ----------------------------------------------------------------------
+# Cụm từ xã hội / đời sống / hình sự / văn hóa – giải trí – thể thao.
+# Chỉ dùng cho phần "tóm tắt điều hành" (không xoá tin khỏi bảng chi tiết).
+_TIN_XA_HOI = re.compile(
+    r"(?<![\wàáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ])("
+    r"người hùng|huân chương|dũng cảm|áp thấp nhiệt đới|không khí lạnh|nắng nóng|mưa lớn|"
+    r"ngập lụt|lũ lụt|động đất|sạt lở|hạn hán|cháy rừng|tử vong|thiệt mạng|tai nạn giao thông|"
+    r"án mạng|giết người|sát hại|hiếp dâm|bắt cóc|ma túy|mại dâm|hầu tòa|phiên tòa|"
+    r"showbiz|nghệ sĩ|ca sĩ|diễn viên|hoa hậu|bóng đá|cầu thủ|thể thao|olympic|sea games|"
+    r"phim truyền hình|phim điện ảnh|lễ hội|lễ chào cờ|triển lãm quốc phòng|khí tài|tàu ngầm|"
+    r"chùa|đền thờ|tâm linh|tôn giáo|du lịch|ẩm thực|món ăn|thời trang|đám cưới|kết hôn|ly hôn|"
+    r"shooter|shooting|mass shooting|murder|homicide|killed|kills|dies after|died after|"
+    r"subway|chef|immigrant|refugee|march across|protest|funeral|vigil|honor the|"
+    r"celebrity|actor|actress|singer|rapper|royal family|wedding|divorce|"
+    r"football|soccer|nba|nfl|olympics|tournament|"
+    r"weather|storm|flood|earthquake|wildfire|hurricane|typhoon|heat wave|snowstorm|drought|"
+    r"renames|landmark|fashion|recipe|chicken and waffles|fast food"
+    r")(?![\wàáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ])",
+    re.IGNORECASE,
+)
+# Từ khóa kinh tế - tài chính - doanh nghiệp: nhận diện tin phù hợp và xếp ưu tiên.
+_TIN_KINH_TE = re.compile(
+    r"(lãi suất|tỷ giá|tỉ giá|lạm phát|gdp|tăng trưởng kinh tế|ngân hàng|tín dụng|trái phiếu|"
+    r"cổ phiếu|cổ đông|chứng khoán|vn-index|vnindex|hose|hnx|upcom|doanh nghiệp|doanh thu|"
+    r"lợi nhuận|đầu tư|dòng vốn|m&a|sáp nhập|thâu tóm|thua lỗ|làm ăn|niêm yết|phát hành|"
+    r"huy động vốn|cổ tức|ngân sách|thuế|đầu tư công|xuất khẩu|nhập khẩu|thương mại|"
+    r"cán cân thương mại|giá vàng|giá dầu|hàng hóa|bất động sản|tín phiếu|dự trữ ngoại hối|"
+    r"tỷ đồng|nghìn tỷ|ceo|giám đốc điều hành|nvidia|"
+    r"fed|ecb|inflation|interest rate|central bank|monetary policy|bond|yield|"
+    r"equity|equities|stock market|stocks|market cap|gdp|growth|bank|credit|"
+    r"earnings|revenue|profit|investment|capital|merger|acquisition|ipo|dividend|"
+    r"fiscal|sovereign debt|budget deficit|tariff|commodit|crude|gold price|dollar|"
+    r"guidance|valuation|recession|rate cut|rate hike|treasury|hedge fund|wall street|"
+    r"nato|xung đột|chiến sự|trừng phạt|sanction|opec|chuỗi cung ứng|bán dẫn|"
+    r"thuế quan|đàm phán thương mại|shutdown|bầu cử|địa chính trị|hormuz|biển đỏ|"
+    r"semiconductor|supply chain|geopolitic|trade war|election|shutdown)"
+    ,
+    re.IGNORECASE,
+)
+
+# Từ khóa lõi: tin vĩ mô - thị trường - doanh nghiệp nổi bật nhất, dùng để xếp hạng tiêu đề.
+_TIN_LOI = re.compile(
+    r"(lãi suất|tỷ giá|tỉ giá|lạm phát|gdp|tăng trưởng|fed|ecb|ngân hàng|tín dụng|trái phiếu|"
+    r"cổ phiếu|chứng khoán|vn-index|vnindex|doanh nghiệp|doanh thu|lợi nhuận|đầu tư|m&a|"
+    r"sáp nhập|thương mại|xuất khẩu|thuế quan|ngân sách|bất động sản|giá vàng|giá dầu|"
+    r"inflation|interest rate|tariff|growth|bank|stocks|bond|merger|acquisition|"
+    r"investment|profit|revenue|earnings|wall street|nvidia)",
+    re.IGNORECASE,
+)
+
+# Chuyên mục (nhãn trong dữ liệu) luôn thuộc mạch kinh tế -> không cần dò từ khóa.
+_CHUYEN_MUC_KINH_TE = {
+    "Kinh tế Vĩ mô", "Kinh doanh", "Tài chính ngân hàng", "Chứng khoán", "Doanh nghiệp",
+    "Doanh Nghiệp Quốc Tế", "Vĩ Mô & Phố Wall", "Trái phiếu", "Vàng & Hàng hóa",
+    "Bất động sản", "Quy định chứng khoán", "Tiền tệ", "Lãi suất", "Công ty", "Cổ phiếu",
+    "Fed - Chính sách tiền tệ", "Fed - Phát biểu & Điều trần", "ECB - Thông cáo & Phát biểu",
+}
+# Nguồn chuyên tài chính / kinh doanh: tin trong các mục này mặc định phù hợp.
+_MUC_KINH_TE = {"cafef", "cafebiz", "mediastack"}
+
+
+def _noi_dung_tin(it):
+    return " ".join([
+        _s(it.get("title")), _s(it.get("summary")),
+        _s(it.get("title_en")), _s(it.get("summary_en")),
+    ])
+
+
+def tin_phu_hop(it, muc=None):
+    """True nếu tin thuộc mạch vĩ mô – kinh tế – doanh nghiệp (loại tin xã hội/drama).
+
+    Quy tắc thuần từ khóa, tất định, không gọi AI — đọc cả tiếng Việt và tiếng Anh:
+      1. Tiêu đề/mô tả có cụm xã hội rõ ràng (thiên tai, hình sự, giải trí, thể thao) -> loại.
+      2. Chuyên mục hoặc mục nguồn đã là kinh tế -> giữ.
+      3. Còn lại -> giữ nếu có từ khóa kinh tế - tài chính - doanh nghiệp.
+    """
+    noi_dung = _noi_dung_tin(it)
+    if _TIN_XA_HOI.search(noi_dung):
+        return False
+    if _s(it.get("category")) in _CHUYEN_MUC_KINH_TE or _s(muc) in _MUC_KINH_TE:
+        return True
+    return bool(_TIN_KINH_TE.search(noi_dung))
+
+
+def diem_uu_tien(it):
+    """Điểm ưu tiên (cao hơn = đáng chú ý hơn) cho danh sách tiêu đề trong tóm tắt.
+
+    Chấm trên TIÊU ĐỀ là chính (đó là thứ đọc giả nhìn thấy trong tóm tắt), phần tóm tắt
+    chỉ cộng thêm điểm nhẹ khi có từ khóa thị trường rõ ràng.
+    """
+    tieu_de = " ".join([_s(it.get("title")), _s(it.get("title_en"))])
+    mo_ta = " ".join([_s(it.get("summary")), _s(it.get("summary_en"))])
+    diem = 0
+    if _TIN_LOI.search(tieu_de):
+        diem += 4
+    elif _TIN_KINH_TE.search(tieu_de):
+        diem += 1.5
+    elif _TIN_LOI.search(mo_ta):
+        diem += 1
+    if _s(it.get("category")) in _CHUYEN_MUC_KINH_TE:
+        diem += 3
+    if mo_ta:
+        diem += 0.5                 # có tóm tắt nội dung -> tin dày thông tin hơn
+    return diem
+
+
+def _xep_hang(it):
+    """Khóa sắp xếp tiêu đề đáng chú ý: điểm ưu tiên giảm dần, rồi tiêu đề dài (đủ ý) trước."""
+    return (-diem_uu_tien(it), -len(_s(it.get("title")) or _s(it.get("title_en"))))
+
+
 def _chon_noi_dung(it, ngon_ngu):
     """Trả về (tiêu đề, tóm tắt, nguồn) theo ngôn ngữ, hoặc None nếu tin không dùng được.
 
@@ -332,6 +459,9 @@ def du_lieu_bao_cao(goi, ngon_ngu):
             })
 
     so_tin = sum(len(m["items"]) for m in cac_muc)
+    # số tin phù hợp đối tượng nhà đầu tư (loại tin xã hội / giải trí ở phần tóm tắt)
+    so_phu_hop = sum(1 for m in cac_muc for it in m["items"]
+                     if tin_phu_hop(it, m.get("id")))
     return {
         "date": ngay,
         "generated_at": gio_tao,
@@ -343,6 +473,8 @@ def du_lieu_bao_cao(goi, ngon_ngu):
             "skipped": bo_qua,
             "sections": len(cac_muc),
             "sources": len({it["source"] for m in cac_muc for it in m["items"] if it["source"]}),
+            "relevant": so_phu_hop,
+            "filtered": so_tin - so_phu_hop,
         },
     }
 
@@ -542,6 +674,22 @@ _CSS_CO_CHUNG = """
   .exec ul { margin: 0; padding-left: 5mm; }
   .exec li { font-size: 9pt; margin-bottom: 1.4mm; text-align: justify; }
   .exec li .m { color: #8a8272; font-size: 8pt; }
+  /* Hai khối khu vực: trong nước / thế giới */
+  .exec .nhom { margin-top: 4mm; page-break-inside: auto; }
+  .exec .nhom + .nhom { border-top: 1px solid #e4e0d6; padding-top: 4mm; }
+  .exec .nhom h3 {
+    margin: 0 0 2mm; padding: 0; border: 0; background: none !important;
+    font-size: 9.6pt; font-weight: bold; letter-spacing: .4px; color: #0d2440;
+  }
+  .exec .nhom h3 .sub {
+    display: block; font-size: 6.8pt; font-weight: normal; letter-spacing: 1.3px;
+    text-transform: uppercase; color: %(accent)s; margin-top: 0.8mm;
+  }
+  .exec .nhom h3 .cnt {
+    float: right; font-size: 7pt; font-weight: normal; letter-spacing: .6px;
+    color: #8a8272; text-transform: none; padding-top: 1mm;
+  }
+  .exec p.note-inline { font-size: 7.8pt; font-style: italic; color: #8a8272; margin: 0 0 1mm; }
 """
 
 
@@ -648,33 +796,84 @@ def _cau_mo_dau(bao_cao, ngon_ngu):
     return mau.format(n=st["included"], s=so_nguon, k=st["sections"])
 
 
-def _khoi_tom_tat(bao_cao, ngon_ngu, gioi_han=8):
-    """Tóm tắt điều hành — CHỈ số liệu và tiêu đề có thật trong dữ liệu."""
+def _nhom_theo_khu_vuc(bao_cao):
+    """[(nhãn nhóm, [mục...])] theo thứ tự xuất hiện trong báo cáo (Trong nước -> Quốc tế)."""
+    thu_tu = []
+    for m in bao_cao["sections"]:
+        nhom = _s(m.get("group")) or "Trong nước"
+        if nhom not in thu_tu:
+            thu_tu.append(nhom)
+    return [(nhom, [m for m in bao_cao["sections"] if (_s(m.get("group")) or "Trong nước") == nhom])
+            for nhom in thu_tu]
+
+
+def _tin_dang_chu_y(bao_cao, ngon_ngu, gioi_han=4):
+    """Tiêu đề đáng chú ý theo từng khu vực: chỉ lấy tin phù hợp nhà đầu tư,
+    ưu tiên tin có từ khóa kinh tế / chuyên mục kinh tế, rồi mới tới thứ tự thời gian."""
+    ket_qua = []
+    for nhom, cac_muc in _nhom_theo_khu_vuc(bao_cao):
+        ung_vien = []
+        for m in cac_muc:
+            for it in m["items"]:
+                if not tin_phu_hop(it, m.get("id")):
+                    continue
+                ung_vien.append((diem_uu_tien(it), it))
+        ung_vien.sort(key=lambda cap: _xep_hang(cap[1]))
+        # loại tiêu đề trùng (cùng tin xuất hiện ở nhiều nguồn / nhiều chuyên mục)
+        da_co, duy_nhat = set(), []
+        for cap in ung_vien:
+            khoa = " ".join(_s(cap[1].get("title") or cap[1].get("title_en")).lower().split())[:70]
+            if khoa in da_co:
+                continue
+            da_co.add(khoa)
+            duy_nhat.append(cap[1])
+        ket_qua.append((nhom, [it for it in duy_nhat[:gioi_han]], len(duy_nhat)))
+    return ket_qua
+
+
+def _khoi_tom_tat(bao_cao, ngon_ngu, gioi_han=4):
+    """Tóm tắt điều hành chia theo khu vực (trong nước / thế giới).
+
+    CHỈ dùng số liệu đếm được và tiêu đề có thật trong dữ liệu; ưu tiên tin vĩ mô – kinh tế –
+    doanh nghiệp và loại tin xã hội / giải trí (xem `tin_phu_hop`).
+    """
     c = CHU[ngon_ngu]
-    st = bao_cao["stats"]
     if not bao_cao["sections"]:
         return ""
-    ten_muc = ", ".join(_s(m["title"]) for m in bao_cao["sections"])
-    dong = [_cau_mo_dau(bao_cao, ngon_ngu)]
-    dong.append(c["tong_quan_dong"].format(m=ten_muc))
-    ds = []
-    for m in bao_cao["sections"]:
-        for it in m["items"][:gioi_han]:
-            url = it["link"]
+    tong_loc = sum(1 for m in bao_cao["sections"] for it in m["items"]
+                   if not tin_phu_hop(it, m.get("id")))
+    phan = [f"<div class='exec'><h2 class='exec-h'>{c['tom_tat_tong_quan']}</h2>",
+            f"<p class='lead'>{_esc(_cau_mo_dau(bao_cao, ngon_ngu))}</p>"]
+    if tong_loc:
+        phan.append(f"<p class='note-inline'>{_esc(c['tom_tat_loc'].format(n=tong_loc))}</p>")
+    for i, (nhom, ds, tong_phu_hop) in enumerate(_tin_dang_chu_y(bao_cao, ngon_ngu, gioi_han)):
+        # nhãn ngắn: "TÓM TẮT TIN TRONG NƯỚC" / "TÓM TẮT TIN THẾ GIỚI"
+        nhan = c["tom_tat_phan_1"] if i == 0 else c["tom_tat_phan_2"]
+        so_muc = len([m for m in bao_cao["sections"]
+                      if (_s(m.get("group")) or "Trong nước") == nhom])
+        dem = f"<span class='cnt'>{_esc(c['tom_tat_trong'].format(n=tong_phu_hop, k=so_muc))}</span>"
+        nhan_phu = c["tom_tat_phan_1_phu"] if i == 0 else c["tom_tat_phan_2_phu"]
+        phan.append(f"<div class='nhom'><h3>{_esc(nhan)}<span class='sub'>{_esc(nhan_phu)}</span>{dem}</h3>")
+        if not ds:
+            phan.append(f"<p class='none'>{_esc(c['tom_tat_rong'])}</p></div>")
+            continue
+        muc = []
+        for it in ds:
             tieu_de_tin = _esc(it["title"])
-            if url:
-                tieu_de_tin = "<a href='" + _esc_attr(url) + "'>" + tieu_de_tin + "</a>"
+            if it["link"]:
+                tieu_de_tin = "<a href='" + _esc_attr(it["link"]) + "'>" + tieu_de_tin + "</a>"
             mota = f" <span class='m'>· {_esc(it['source'])}</span>" if it["source"] else ""
-            ds.append(f"<li>{tieu_de_tin}{mota}</li>")
-            if len(ds) >= gioi_han:
-                break
-        if len(ds) >= gioi_han:
-            break
-    return (
-        f"<div class='exec'><h2 class='exec-h'>{c['tom_tat_tong_quan']}</h2>"
-        f"<p class='lead'>{_esc(dong[0])}</p><p>{_esc(dong[1])}</p>"
-        f"<p class='lbl'>{c['tong_quan_tin_noi_bat']}</p><ul>{''.join(ds)}</ul></div>"
-    )
+            muc.append(f"<li>{tieu_de_tin}{mota}</li>")
+        phan.append("<ul>" + "".join(muc) + "</ul></div>")
+    phan.append("</div>")
+    return "".join(phan)
+
+
+def _sap_xep_noi_dung(muc):
+    """Sắp xếp tin trong một mục: tin vĩ mô - kinh tế - doanh nghiệp lên trước,
+    tin xã hội / giải trí xuống cuối; trong cùng nhóm giữ nguyên thứ tự thời gian."""
+    return sorted(muc["items"],
+                  key=lambda it: (not tin_phu_hop(it, muc.get("id")), -diem_uu_tien(it)))
 
 
 def _khoi_muc(muc, ngon_ngu):
@@ -682,7 +881,7 @@ def _khoi_muc(muc, ngon_ngu):
     mau = MAU.get(muc["id"], "#334155")
     tieu_de = _esc(_s(muc["title"]))
     hang = []
-    for it in muc["items"]:
+    for it in _sap_xep_noi_dung(muc):
         url = it["link"]
         tieu_de_tin = _esc(it["title"])
         if url:
@@ -817,7 +1016,7 @@ def _font_reportlab():
     return "BaoCaoVN", "BaoCaoVNBold"
 
 
-def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file=""):
+def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file="", gioi_han=4):
     """Dựng PDF một ngôn ngữ bằng ReportLab từ CÙNG cấu trúc dữ liệu của WeasyPrint.
 
     Bố cục bám theo bản WeasyPrint: bìa navy toàn trang, tóm tắt điều hành nổi bật,
@@ -1066,23 +1265,48 @@ def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file=""):
     if not bao_cao["sections"]:
         luong.append(Paragraph(_esc(c["khong_co_tin"]), st_o))
     else:
-        # Tóm tắt điều hành
-        ten_muc = ", ".join(_s(m["title"]) for m in bao_cao["sections"])
+        # Tóm tắt điều hành — chia 2 khối: trong nước / thế giới, chỉ tin phù hợp nhà đầu tư
+        tong_loc = sum(1 for m in bao_cao["sections"] for it in m["items"]
+                       if not tin_phu_hop(it, m.get("id")))
         than = [Paragraph(_esc(c["tom_tat_tong_quan"]), ParagraphStyle(
                     "eh", fontName=font_bold, fontSize=9.6, leading=13, textColor=acc, tracking=1.8)),
                 Spacer(1, 3 * mm),
-                Paragraph(_esc(_cau_mo_dau(bao_cao, ngon_ngu)), st_lead),
-                Spacer(1, 1.4 * mm),
-                Paragraph(_esc(c["tong_quan_dong"].format(m=ten_muc)), st_o),
-                Spacer(1, 1 * mm),
-                duong_ke(RULE, 0.5, 3 * mm, 2 * mm),
-                Paragraph(_esc(c["tong_quan_tin_noi_bat"].upper()), st_lbl),
-                Spacer(1, 1.6 * mm)]
-        dem = 0
-        for m in bao_cao["sections"]:
-            for it in m["items"]:
-                if dem >= 8:
-                    break
+                Paragraph(_esc(_cau_mo_dau(bao_cao, ngon_ngu)), st_lead)]
+        if tong_loc:
+            than += [Spacer(1, 1.2 * mm),
+                     Paragraph(_esc(c["tom_tat_loc"].format(n=tong_loc)),
+                               ParagraphStyle("nloc", fontName=font, fontSize=7.8, leading=11,
+                                              textColor=MUTED))]
+        for chi_so, (nhom, ds, tong_phu_hop) in enumerate(
+                _tin_dang_chu_y(bao_cao, ngon_ngu, gioi_han)):
+            nhan = c["tom_tat_phan_1"] if chi_so == 0 else c["tom_tat_phan_2"]
+            so_muc = len([m for m in bao_cao["sections"]
+                          if (_s(m.get("group")) or "Trong nước") == nhom])
+            dau = duong_ke(RULE, 0.5, 3.4 * mm, 2 * mm) if chi_so else duong_ke(
+                RULE, 0.5, 2.6 * mm, 2 * mm)
+            than.append(dau)
+            tieu_de_nhom = Table([[
+                Paragraph("<b>" + _esc(nhan) + "</b>", ParagraphStyle(
+                    "nh", fontName=font_bold, fontSize=9.4, leading=12.5, textColor=NAVY)),
+                Paragraph(_esc(c["tom_tat_trong"].format(n=tong_phu_hop, k=so_muc)),
+                          ParagraphStyle("nhc", fontName=font, fontSize=7, leading=12.5,
+                                         textColor=MUTED, alignment=2)),
+            ]], colWidths=[doc.width - 34 * mm, 34 * mm], hAlign="LEFT")
+            tieu_de_nhom.setStyle(TableStyle([
+                ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0.8),
+            ]))
+            than.append(tieu_de_nhom)
+            nhan_phu = c["tom_tat_phan_1_phu"] if chi_so == 0 else c["tom_tat_phan_2_phu"]
+            than.append(Paragraph(
+                _esc(nhan_phu), ParagraphStyle(
+                    "nhs", fontName=font_bold, fontSize=6.4, leading=9, textColor=acc, tracking=1.2)))
+            than.append(Spacer(1, 1.4 * mm))
+            if not ds:
+                than.append(Paragraph("<i>" + _esc(c["tom_tat_rong"]) + "</i>", st_small))
+                continue
+            for it in ds:
                 hang = [Paragraph("•", st_o), tieu_de_co_link(it, st_o)]
                 if it["source"]:
                     hang.append(Paragraph("<i>" + _esc(it["source"]) + "</i>", st_small))
@@ -1095,9 +1319,6 @@ def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file=""):
                                          ("TOPPADDING", (0, 0), (-1, -1), 1),
                                          ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
                 than.append(ctx)
-                dem += 1
-            if dem >= 8:
-                break
         hop = Table([[than]], colWidths=[doc.width])
         hop.setStyle(TableStyle([
             ("BOX", (0, 0), (-1, -1), 0.6, RULE),
@@ -1136,7 +1357,7 @@ def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file=""):
             dong = [[Paragraph(_esc(c["cot_thoi_gian"]), st_th),
                      Paragraph(_esc(c["cot_tieu_de"]), st_th),
                      Paragraph(_esc(c["cot_tom_tat"]), st_th)]]
-            for it in m["items"]:
+            for it in _sap_xep_noi_dung(m):
                 o_td = []
                 if it["category"]:
                     o_td.append(Paragraph(_esc(it["category"].upper()), st_tag))

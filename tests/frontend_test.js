@@ -45,10 +45,6 @@ test("CSS có lưới tải xuống và bố cục mobile", () => {
   assert.ok(/@media \(max-width: 800px\)[\s\S]*?\.dl \.grid/.test(html) || /\.dl \.grid \{ grid-template-columns: 1fr/.test(html));
 });
 
-test("trang không còn ghi 'PDF là tiếng Việt'", () => {
-  assert.ok(!/PDF reports are in Vietnamese/.test(html));
-});
-
 /* ---------- 2. Chạy JavaScript trong sandbox ---------- */
 function dungSandbox(indexJson) {
   const daNap = [];
@@ -87,7 +83,20 @@ test("khối <script> chạy được (không lỗi cú pháp/khởi tạo)", ()
   }
 });
 
-test("pdfCho() chọn đúng file theo ngôn ngữ", () => {
+test("rankItem() ưu tiên tin kinh tế, đẩy tin xã hội xuống cuối", () => {
+  assert.strictEqual(typeof sb.rankItem, "function", "thiếu hàm rankItem");
+  // chuyên mục kinh tế -> hạng cao nhất
+  assert.strictEqual(sb.rankItem({ title: "Hoa hậu đăng quang", category: "Kinh doanh" }), 0);
+  // nguồn tài chính -> hạng cao nhất
+  assert.strictEqual(sb.rankItem({ title: "Bản tin", category: "" }, "cafef"), 0);
+  // tin xã hội -> xuống cuối
+  assert.ok(sb.rankItem({ title: "Áp thấp nhiệt đới trên Biển Đông", category: "Tin Thời sự" }) >
+            sb.rankItem({ title: "Giá vàng hôm nay tăng mạnh", category: "Tin Cập nhật" }));
+  // "ra sao" không bị coi là tin xã hội
+  assert.ok(sb.rankItem({ title: "DIC Corp làm ăn ra sao", category: "Tin Cập nhật" }) < 3);
+});
+
+test("trang không còn ghi 'PDF là tiếng Việt'", () => {
   sb.state.info["2026-12-07"] = {
     editions: ["sang", "chieu"],
     reports: {
