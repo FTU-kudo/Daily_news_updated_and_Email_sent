@@ -82,7 +82,7 @@ test("markup có đủ vùng chính và mốc điều hướng", () => {
     .forEach((k) => assert.ok(html.includes(k), "thiếu " + k));
   assert.ok(/<a class="sr" href="#main">/.test(html), "thiếu liên kết bỏ qua điều hướng");
   assert.ok(/<main id="main" tabindex="-1">/.test(html), "main phải focus được");
-  assert.ok(/<aside class="history" id="side"/.test(html), "thiếu ngăn lịch sử");
+  assert.ok(/<aside class="history[^"]*" id="side"/.test(html), "thiếu ngăn lịch sử");
 });
 
 test("thanh tìm kiếm dùng đúng câu chữ yêu cầu", () => {
@@ -349,9 +349,9 @@ testAsync("renderDay() dựng trang thật của ngày mới nhất", async () =
   await s.renderDay(ngay);
   const out = s.$nodes.get("main").innerHTML;
   assert.ok(out.length > 2000, "trang quá ngắn, có thể dựng lỗi");
-  assert.ok(/class="dayhead"/.test(out), "thiếu khối đầu ngày");
+  assert.ok(/class="dayhead[^"]*"/.test(out), "thiếu khối đầu ngày");
   assert.ok(/class="sessions"/.test(out), "thiếu bộ chọn phiên");
-  assert.ok(/class="pdfcard"/.test(out), "thiếu khối PDF");
+  assert.ok(/class="pdfcard[^"]*"/.test(out), "thiếu khối PDF");
   assert.ok(/class="daymeta"/.test(out), "thiếu dòng phụ giải thích phiên");
   assert.ok(/cả hai lần cập nhật/.test(out), "thiếu câu giải thích phiên");
   assert.ok((out.match(/class="story/g) || []).length > 10, "quá ít tin được dựng");
@@ -507,6 +507,31 @@ test("chế độ song ngữ: bật/tắt qua tham số v=bi và có CSS hai c�
   assert.ok(/\.story__col--en\s*\{[^}]*border-left/.test(html), "thiếu vạch ngăn cột EN");
   assert.ok(/@media \(max-width: 767px\)[\s\S]{0,6000}\.story--bi\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\);/.test(html),
     "thiếu nhánh xếp chồng trên mobile");
+});
+
+/* ================= 6d. Card UI & hover ================= */
+test("4 vùng là card dùng chung token; chỉ 3 card có hover", () => {
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  // 1 class card dùng chung, màu lấy từ token (không hard-code)
+  assert.ok(/\.card\s*\{[^}]*background:\s*var\(--color-surface\)/.test(html), "card thiếu nền từ token");
+  assert.ok(/\.card\s*\{[^}]*border:\s*1px solid var\(--color-border\)/.test(html), "card thiếu viền từ token");
+  assert.ok(/\.card\s*\{[^}]*border-radius:\s*var\(--radius-lg\)/.test(html), "card thiếu bo góc từ token");
+  assert.ok(/\.card\s*\{[^}]*box-shadow:\s*var\(--shadow-xs\)/.test(html), "card thiếu bóng nhẹ từ token");
+  // hover: nổi 2px + bóng đậm hơn + transition; tiêu đề chuyên mục không có
+  assert.ok(/\.card--lift:hover\s*\{[^}]*translateY\(-2px\)/.test(html), "hover không nổi lên");
+  assert.ok(/\.card--lift:hover\s*\{[^}]*box-shadow:\s*var\(--shadow-md\)/.test(html), "hover không tăng bóng");
+  assert.ok(/\.card--lift\s*\{[^}]*transition:/.test(html), "thiếu transition");
+  // gắn đúng 4 vùng
+  assert.ok(/<aside class="history card card--lift"/.test(html), "sidebar chưa là card có hover");
+  assert.ok(/<div class="dayhead card card--lift">/.test(html), "khối ngày chưa là card có hover");
+  assert.ok(/class="pdfcard card card--lift"/.test(html), "khối PDF chưa là card có hover");
+  assert.ok(/class="sec__head card"/.test(html), "tiêu đề chuyên mục chưa là card");
+  assert.ok(!/sec__head card card--lift/.test(html), "tiêu đề chuyên mục không được có hover");
+  assert.ok(/\.sec__head\s*\{[^}]*border-bottom:\s*2px solid var\(--color-brand\)/.test(html),
+    "tiêu đề chuyên mục thiếu viền dưới 2px màu nhấn");
+  // nhấn mạnh tên báo
+  assert.ok(/\.brand\s*\{[^}]*border-left:\s*3px solid var\(--color-brand\)/.test(html), "tên báo thiếu vạch nhấn");
+  assert.ok(/\.brand__name\s*\{[^}]*font-weight:\s*var\(--weight-bold\)/.test(html), "tên báo chưa in đậm 700");
 });
 
 /* ================= 6c. Bố cục đầu ngày hai cột ================= */

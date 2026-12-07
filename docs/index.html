@@ -60,7 +60,13 @@
     height: var(--bar-h);
     display: flex; align-items: center; gap: var(--space-5);
   }
-  .brand { display: flex; align-items: center; gap: var(--space-3); min-width: 0; color: inherit; }
+  .brand {
+    display: flex; align-items: center; gap: var(--space-3); min-width: 0; color: inherit;
+    /* Vạch nhấn dọc bên trái làm điểm tựa thị giác cho tên báo */
+    padding-left: var(--space-3);
+    border-left: 3px solid var(--color-brand);
+    border-radius: var(--radius-xs);
+  }
   .brand__mark {
     flex: 0 0 auto; width: 30px; height: 30px; border-radius: var(--radius-md);
     display: grid; place-items: center;
@@ -73,7 +79,7 @@
   .brand__name {
     display: block;
     font-family: var(--font-sans);
-    font-size: var(--text-lg); font-weight: var(--weight-semi);
+    font-size: var(--text-lg); font-weight: var(--weight-bold);
     letter-spacing: var(--tracking-tight); line-height: var(--leading-tight);
     color: var(--color-text-primary);
   }
@@ -85,6 +91,28 @@
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .masthead__actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
+
+  /* ---------- Card dùng chung ----------
+     Một chỗ duy nhất định nghĩa nền/viền/bo góc/đổ bóng cho 4 khối nổi bật:
+     sidebar lịch sử, đầu ngày, báo cáo PDF, tiêu đề chuyên mục.
+     Màu lấy từ token nên tự đúng ở cả chế độ tối. */
+  .card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xs);
+  }
+  /* Nổi lên khi trỏ chuột — chỉ 3 card, tiêu đề chuyên mục không có hover */
+  .card--lift {
+    transition: transform var(--dur-base) var(--ease-out),
+                box-shadow var(--dur-base) var(--ease-out),
+                border-color var(--dur-base) var(--ease-out);
+  }
+  .card--lift:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+    border-color: var(--color-text-faint);
+  }
 
   .viewtoggle {
     appearance: none; cursor: pointer;
@@ -262,11 +290,13 @@
     position: sticky; top: calc(var(--stack-h, 168px) + var(--space-6));
     max-height: calc(100vh - var(--stack-h, 168px) - var(--space-8));
     display: flex; flex-direction: column;
-    padding-right: var(--space-2);
+    padding: var(--space-4);
+    padding-right: var(--space-3);
+    margin-top: calc(var(--space-4) * -1);
   }
   .history__head {
     display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2);
-    padding-bottom: var(--space-3); margin-bottom: var(--space-2);
+    padding: 0 var(--space-1) var(--space-3); margin-bottom: var(--space-2);
     border-bottom: 1px solid var(--color-border);
   }
   .history__title {
@@ -333,9 +363,11 @@
       "dmet  aside";
     align-content: start;
     column-gap: var(--space-10);
-    padding-bottom: var(--space-5);
-    border-bottom: 1px solid var(--color-border);
+    padding: var(--space-5);
+    margin-bottom: var(--space-6);
   }
+  .dayhead--search { display: block; }
+  .dayhead--search h1 { font-size: var(--text-2xl); }
   .dayhead > .dayhead__top { grid-area: top; }
   .dayhead > .dayhead__meta { grid-area: meta; }
   .dayhead > .sessions { grid-area: seg; }
@@ -448,13 +480,17 @@
   }
 
   /* ---------- PDF ---------- */
-  /* Báo cáo PDF: một khối gọn trong cột phải của đầu ngày */
+  /* Báo cáo PDF: card riêng nằm trong cột phải của đầu ngày */
   .pdfcard {
     display: flex; align-items: center; flex-wrap: wrap;
     gap: var(--space-2) var(--space-3);
     margin: 0;
-    padding: 0;
+    padding: var(--space-4);
+    background: var(--color-surface-alt);
+    border-radius: var(--radius-md);
+    box-shadow: none;
   }
+  .pdfcard:hover { background: var(--color-surface); }
   .pdfcard__icon {
     flex: 0 0 auto; width: 16px; height: 16px; display: grid; place-items: center;
     color: var(--color-text-muted);
@@ -522,10 +558,17 @@
   .group::after { content: ""; flex: 1 1 auto; height: 1px; background: var(--color-border); }
   .sec { margin-bottom: var(--space-12); }
   .sec:last-child { margin-bottom: 0; }
+  /* Tiêu đề chuyên mục: tách hẳn khỏi danh sách tin bên dưới.
+     Không dùng hover — đây là mốc phân vùng, không phải phần tử bấm được. */
   .sec__head {
     display: flex; align-items: baseline; gap: var(--space-3);
-    padding-bottom: var(--space-3); margin-bottom: var(--space-1);
-    border-bottom: 2px solid var(--color-text-primary);
+    padding: var(--space-3) var(--space-4);
+    margin-bottom: var(--space-3);
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border);
+    border-bottom: 2px solid var(--color-brand);
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+    box-shadow: none;
   }
   .sec__title {
     margin: 0;
@@ -689,6 +732,7 @@
     main { max-width: none; }
     /* Màn hẹp: đầu ngày về một cột, chú thích + PDF xuống dưới hàng chọn phiên */
     .dayhead {
+      padding: var(--space-4);
       grid-template-columns: minmax(0, 1fr);
       grid-template-areas: "top" "meta" "seg" "dmet" "aside";
       column-gap: 0;
@@ -697,9 +741,10 @@
     .dayhead .daynote { max-width: none; }
     .dayhead__aside .pdflink { flex: 0 0 auto; }
 
-    /* Sidebar thành drawer */
+    /* Sidebar thành drawer: huỷ margin âm của card, giữ bóng drawer */
     .history {
       position: fixed; top: 0; left: 0; bottom: 0; z-index: var(--z-modal);
+      margin-top: 0; border-radius: 0;
       width: 320px; max-width: 86vw; max-height: none;
       padding: var(--space-5) var(--space-5) var(--space-8);
       background: var(--color-surface);
@@ -892,7 +937,7 @@
 <div class="scrim" id="scrim" hidden></div>
 
 <div class="shell">
-  <aside class="history" id="side" aria-labelledby="historytitle">
+  <aside class="history card card--lift" id="side" aria-labelledby="historytitle">
     <div class="history__head">
       <h2 class="history__title" id="historytitle" data-i18n="side_title">Lịch sử bản tin</h2>
       <button type="button" class="history__close only-narrow" id="btnclosehistory" aria-label="Đóng lịch sử">
@@ -1523,7 +1568,7 @@ function pdfCard(date) {
       esc(label) + '<span class="code">' + codes[lang] + "</span>" +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg></a>';
   }).join("");
-  return '<div class="pdfcard" id="dl">' +
+  return '<div class="pdfcard card card--lift" id="dl">' +
       '<span class="pdfcard__icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h5M10 17h5"/></svg></span>' +
       '<span class="pdfcard__text">' +
         '<span class="pdfcard__title">' + esc(t("pdf_title")) + "</span>" +
@@ -1569,7 +1614,7 @@ function stateBlock(opts) {
 }
 
 function skeletonMain() {
-  let h = '<div class="dayhead"><span class="sk sk--kicker"></span><span class="sk sk--date"></span>' +
+  let h = '<div class="dayhead card"><span class="sk sk--kicker"></span><span class="sk sk--date"></span>' +
           '<span class="sk sk--line sk--line-sm"></span></div>';
   for (let k = 0; k < 4; k++) {
     h += '<div class="sk--story"><span class="sk sk--line sk--line-xs"></span>' +
@@ -1626,7 +1671,7 @@ async function renderDay(date) {
 
   // Đầu ngày hai cột: cột trái (ngày · số tin · chọn phiên · giờ cập nhật) kết thúc sớm,
   // cột phải giữ phần chú thích và báo cáo PDF nên tin đầu tiên hiện ra ngay.
-  let html = '<div class="dayhead">' + dayHead(date) +
+  let html = '<div class="dayhead card card--lift">' + dayHead(date) +
       '<p class="dayhead__meta">' + meta + "</p>" +
       sessions(date, has, data._n, filtered ? shown : undefined) +
       dayMeta(has) +
@@ -1650,7 +1695,7 @@ async function renderDay(date) {
   secs.forEach(function (s) {
     if (s.group !== group) { group = s.group; html += '<div class="group">' + esc(groupName(group)) + "</div>"; }
     html += '<section class="sec">' +
-      '<div class="sec__head"><h2 class="sec__title">' + esc(secTitle(s)) + "</h2>" +
+      '<div class="sec__head card"><h2 class="sec__title">' + esc(secTitle(s)) + "</h2>" +
       '<span class="sec__count num">' + esc(t("count_items", s.items.length)) + "</span></div>" +
       s.items.map(function (it, i) { return moTa(it, null, { lead: i === 0 && s.items.length > 2 }); }).join("") +
       "</section>";
@@ -1705,7 +1750,7 @@ async function renderSearch(p, keepScroll) {
   });
 
   const range = dates.length ? " · " + fmtDate(dates[dates.length - 1]) + " → " + fmtDate(dates[0]) : "";
-  let html = '<div class="dayhead">' +
+  let html = '<div class="dayhead dayhead--search card">' +
       '<span class="eyebrow">' + esc(t("search_title")) + "</span>" +
       "<h1>" + t("search_h", esc(q)) + "</h1>" +
       '<p class="dayhead__meta">' + t("search_meta", results.length, days, dates.length, edId ? edName(edId) : "", range) + "</p>" +
