@@ -84,11 +84,11 @@ NHOM = {
 
 # Màu nhận diện từng chuyên mục (giữ nguyên màu của bản PDF tiếng Việt cũ)
 MAU = {
-    "trong-nuoc": "#1e3a8a",
-    "cafef": "#991b1b",
-    "cafebiz": "#c2410c",
-    "quoc-te": "#0f766e",
-    "mediastack": "#4c1d95",
+    "trong-nuoc": "#0c2340",
+    "cafef": "#8a5a12",
+    "cafebiz": "#8a5a12",
+    "quoc-te": "#1f6f5c",
+    "mediastack": "#1b4f8a",
 }
 
 # Nhãn dùng trong bố cục PDF nhưng không thuộc phần "chữ của báo cáo".
@@ -506,7 +506,7 @@ _CSS_CO_CHUNG = """
     @bottom-right {
       content: "%(trang)s " counter(page) " / " counter(pages);
       font-family: 'Georgia', 'Times New Roman', 'Liberation Serif', serif;
-      font-size: 7.5pt; color: #0d2440; font-weight: bold;
+      font-size: 7.5pt; color: #0c2340; font-weight: bold;
     }
   }
   @page :first {
@@ -515,7 +515,7 @@ _CSS_CO_CHUNG = """
   }
   /* Trang bìa: trang riêng, không lề để nền navy tràn hết trang */
   @page cover {
-    margin: 0; background-color: #0d2440;
+    margin: 0; background-color: #0c2340;
     @top-left { content: ""; } @top-right { content: ""; }
     @bottom-left { content: ""; } @bottom-right { content: ""; }
   }
@@ -525,43 +525,42 @@ _CSS_CO_CHUNG = """
     font-size: 9.5pt; color: #1a2331; line-height: 1.5; margin: 0;
     string-set: ten-bao-cao "%(header)s";
   }
-  a { color: #1450c8; text-decoration: none; }
+  a { color: #1b4f8a; text-decoration: none; }
 
   /* ---------- Bìa ---------- */
   .cover {
     page: cover; page-break-after: always; position: relative;
     width: 210mm; height: 296mm; padding: 32mm 20mm 16mm 20mm;      /* 296 < 297: chừa 1mm tránh tràn trang */
-    background-color: #0d2440;
-    background-image: linear-gradient(160deg, #0d2440 0%%, #143a63 58%%, #0b1c33 100%%);
+    background-color: #0c2340;
     color: #f6f3ea;
   }
   .cover .brandbar, .cover .kicker, .cover h1, .cover .rule, .cover .sub,
   .cover .stamp, .cover .dateline, .cover .stats { margin-left: 0; margin-right: 0; }
   .cover .kicker {
     font-size: 7.6pt; letter-spacing: 3.4px; text-transform: uppercase;
-    color: #e8b64c; border-bottom: 1px solid rgba(232,182,76,.45);
+    color: #c9a227; border-bottom: 1px solid rgba(201,162,39,.45);
     padding-bottom: 3mm; margin-bottom: 9mm;
   }
   .cover h1 {
     font-size: 30pt; line-height: 1.1; margin: 0 0 5mm; color: #ffffff;
     letter-spacing: -.2px; font-weight: normal;
   }
-  .cover .rule { height: 3px; width: 40mm; background: #e8b64c; margin: 0 0 6mm; }
+  .cover .rule { height: 3px; width: 40mm; background: #c9a227; margin: 0 0 6mm; }
   .cover .sub {
     font-size: 11pt; color: #cfd8e6; font-style: italic; margin-bottom: 16mm; line-height: 1.55;
   }
   .cover .stamp {
-    font-size: 12pt; font-weight: bold; color: #e8b64c; letter-spacing: 1.6px;
+    font-size: 12pt; font-weight: bold; color: #c9a227; letter-spacing: 1.6px;
     text-transform: uppercase; display: block;
   }
   .cover .dateline { font-size: 9.5pt; color: #cfd8e6; margin-top: 2mm; letter-spacing: .3px; }
   .cover .brandbar {
     display: block; margin-bottom: 12mm; padding-bottom: 3.5mm;
-    border-bottom: 1px solid rgba(232,182,76,.35);
+    border-bottom: 1px solid rgba(201,162,39,.35);
   }
   .cover .brandbar .mark {
     display: inline-block; width: 8mm; height: 8mm; line-height: 8mm; text-align: center;
-    border: 1px solid #e8b64c; border-radius: 2mm; color: #e8b64c;
+    border: 1px solid #c9a227; border-radius: 2mm; color: #c9a227;
     font-size: 8pt; font-weight: bold; letter-spacing: .3px; margin-right: 3mm;
   }
   .cover .brandbar .bname {
@@ -574,7 +573,7 @@ _CSS_CO_CHUNG = """
   .cover .stats { margin-top: 13mm; display: block; }
   .cover .stats .cell {
     display: inline-block; width: 32.4%%; vertical-align: top;
-    border-left: 2px solid rgba(232,182,76,.55); padding: 0 0 0 4mm;
+    border-left: 2px solid rgba(201,162,39,.55); padding: 0 0 0 4mm;
   }
   .cover .stats .lb {
     display: block; font-size: 6.6pt; letter-spacing: 1.6px; color: #a9b6c9;
@@ -595,7 +594,7 @@ _CSS_CO_CHUNG = """
     border-top: 1px solid rgba(255,255,255,.18); padding-top: 3mm;
     font-size: 7pt; letter-spacing: 1.4px; color: #8fa3bd; text-transform: uppercase;
   }
-  .cover .cfoot span:last-child { float: right; color: #e8b64c; }
+  .cover .cfoot span:last-child { float: right; color: #c9a227; }
   .cover { position: relative; }
 
   /* ---------- Mở đầu phần ---------- */
@@ -628,13 +627,14 @@ _CSS_CO_CHUNG = """
   }
   table.items td {
     padding: 2.8mm 2.4mm; vertical-align: top; border-bottom: 1px solid #e4e0d6;
-    font-size: 9.2pt; text-align: justify; overflow-wrap: break-word; word-wrap: break-word;
+    font-size: 9.2pt; text-align: left; overflow-wrap: break-word; word-wrap: break-word;
+    line-height: 1.42;
   }
   table.items tr { page-break-inside: avoid; }
-  td.c-time { width: 14%%; text-align: left; font-weight: bold; font-size: 8pt; color: #0d2440;
+  td.c-time { width: 14%%; text-align: left; font-weight: bold; font-size: 8pt; color: #0c2340;
               font-variant-numeric: tabular-nums; }
-  td.c-title { width: 36%%; font-weight: bold; color: #0d2440; }
-  td.c-title a { color: #0d2440; }
+  td.c-title { width: 36%%; font-weight: bold; color: #0c2340; }
+  td.c-title a { color: #0c2340; }
   td.c-summary { width: 50%%; color: #26313f; }
   td.c-source { width: 16%%; font-style: italic; font-size: 8.6pt; }
   .tag {
@@ -647,7 +647,7 @@ _CSS_CO_CHUNG = """
   /* ---------- Phụ lục ---------- */
   ol.refs { padding-left: 6mm; margin-top: 2mm; }
   ol.refs li { font-size: 8.2pt; margin-bottom: 2mm; page-break-inside: avoid; overflow-wrap: break-word; }
-  ol.refs li .u { color: #1450c8; font-size: 7.4pt; word-break: break-all; }
+  ol.refs li .u { color: #1b4f8a; font-size: 7.4pt; word-break: break-all; }
   ol.refs li .m { color: #8a8272; font-size: 7.6pt; }
   .meta-table { width: 100%%; border-collapse: collapse; margin-top: 2mm; }
   .meta-table td { border: 1px solid #e4e0d6; padding: 2mm 3mm; font-size: 8.8pt; vertical-align: top; }
@@ -666,20 +666,20 @@ _CSS_CO_CHUNG = """
     text-transform: uppercase;
   }
   .exec p { margin: 0 0 2mm; font-size: 9.4pt; line-height: 1.55; }
-  .exec p.lead { font-size: 10.6pt; line-height: 1.5; color: #0d2440; font-style: italic; }
+  .exec p.lead { font-size: 10.6pt; line-height: 1.5; color: #0c2340; font-style: italic; }
   .exec p.lbl {
     margin: 4mm 0 1.6mm; font-size: 7.4pt; font-weight: bold; letter-spacing: 1.6px;
     text-transform: uppercase; color: #8a8272; border-top: 1px solid #e4e0d6; padding-top: 3mm;
   }
   .exec ul { margin: 0; padding-left: 5mm; }
-  .exec li { font-size: 9pt; margin-bottom: 1.4mm; text-align: justify; }
+  .exec li { font-size: 9pt; margin-bottom: 1.4mm; text-align: left; }
   .exec li .m { color: #8a8272; font-size: 8pt; }
   /* Hai khối khu vực: trong nước / thế giới */
   .exec .nhom { margin-top: 4mm; page-break-inside: auto; }
   .exec .nhom + .nhom { border-top: 1px solid #e4e0d6; padding-top: 4mm; }
   .exec .nhom h3 {
     margin: 0 0 2mm; padding: 0; border: 0; background: none !important;
-    font-size: 9.6pt; font-weight: bold; letter-spacing: .4px; color: #0d2440;
+    font-size: 9.6pt; font-weight: bold; letter-spacing: .4px; color: #0c2340;
   }
   .exec .nhom h3 .sub {
     display: block; font-size: 6.8pt; font-weight: normal; letter-spacing: 1.3px;
@@ -700,7 +700,7 @@ def _css_chuoi(s):
 
 def _css(ngon_ngu):
     c = CHU[ngon_ngu]
-    accent = {"vi": "#1e3a8a", "en": "#0f766e"}[ngon_ngu]
+    accent = {"vi": "#0c2340", "en": "#1f6f5c"}[ngon_ngu]
     return "<style>" + (_CSS_CO_CHUNG % {
         "footer": _css_chuoi(c["footer"]),
         "trang": _css_chuoi(c["trang"]),
@@ -1023,7 +1023,6 @@ def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file="", gioi_han=4)
     tiêu đề chuyên mục dạng gạch chân màu, bảng tin kẻ mảnh kiểu tạp chí.
     """
     from reportlab.lib import colors
-    from reportlab.lib.enums import TA_JUSTIFY
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
@@ -1036,16 +1035,16 @@ def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file="", gioi_han=4)
     font, font_bold = _font_reportlab()
 
     # ---- Bảng màu (đồng bộ với CSS của bản HTML và với website) ----
-    NAVY = colors.HexColor("#0d2440")
-    NAVY2 = colors.HexColor("#143a63")
-    GOLD = colors.HexColor("#e8b64c")
-    GOLD_D = colors.HexColor("#a9761f")
-    INK = colors.HexColor("#1a2331")
-    BODY = colors.HexColor("#26313f")
-    MUTED = colors.HexColor("#8a8272")
-    TINT = colors.HexColor("#faf8f3")
-    RULE = colors.HexColor("#e4e0d6")
-    acc = colors.HexColor({"vi": "#1e3a8a", "en": "#0f766e"}[ngon_ngu])
+    NAVY = colors.HexColor("#0c2340")
+    GOLD = colors.HexColor("#a9822f")
+    GOLD_L = colors.HexColor("#c9a227")
+    GOLD_D = colors.HexColor("#8a6a22")
+    INK = colors.HexColor("#14181f")
+    BODY = colors.HexColor("#4a5261")
+    MUTED = colors.HexColor("#6b7383")
+    TINT = colors.HexColor("#f5f3ed")
+    RULE = colors.HexColor("#e3dfd3")
+    acc = colors.HexColor({"vi": "#0c2340", "en": "#1f6f5c"}[ngon_ngu])
 
     st_td = ParagraphStyle("tieude", fontName=font_bold, fontSize=29, leading=33, textColor=colors.white)
     st_phu = ParagraphStyle("phude", fontName=font, fontSize=11, leading=15.5, textColor=colors.HexColor("#cfd8e6"))
@@ -1060,7 +1059,7 @@ def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file="", gioi_han=4)
                              spaceAfter=2 * mm)
     st_sec = ParagraphStyle("sec", fontName=font_bold, fontSize=11, leading=14, textColor=acc)
     st_o = ParagraphStyle("o", fontName=font, fontSize=8.8, leading=12.2, textColor=BODY)
-    st_o_j = ParagraphStyle("oj", parent=st_o, alignment=TA_JUSTIFY)
+    st_o_j = ParagraphStyle("oj", parent=st_o)   # căn trái: cột hẹp, tránh khoảng trắng gợn sóng
     st_o_b = ParagraphStyle("ob", parent=st_o, fontName=font_bold, textColor=NAVY)
     st_lead = ParagraphStyle("lead", fontName=font, fontSize=10.4, leading=14.6, textColor=NAVY)
     st_th = ParagraphStyle("th", fontName=font_bold, fontSize=6.9, leading=9, textColor=MUTED,
@@ -1081,7 +1080,7 @@ def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file="", gioi_han=4)
         st = st or st_o_b
         tieu_de = _esc(it["title"])
         if it["link"]:
-            tieu_de = "<link href='" + _esc_attr(it["link"]) + "' color='#0d2440'>" + tieu_de + "</link>"
+            tieu_de = "<link href='" + _esc_attr(it["link"]) + "' color='#0c2340'>" + tieu_de + "</link>"
         return Paragraph(tieu_de, st)
 
     def duong_ke(mau=RULE, day=0.6, tren=0, duoi=0, rong="100%"):
@@ -1127,29 +1126,23 @@ def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file="", gioi_han=4)
         return t
 
     def ve_bia(canvas, doc):
-        """Vẽ nền navy (gradient chéo) cho trang bìa + chân bìa."""
+        """Vẽ nền navy đặc cho trang bìa (không gradient) + đường dẫn chân bìa."""
         canvas.saveState()
         w, h = A4
         canvas.setFillColor(NAVY)
         canvas.rect(0, 0, w, h, stroke=0, fill=1)
-        try:
-            canvas.linearGradient(0, h, w, 0, (NAVY2, NAVY, colors.HexColor("#091a30")),
-                                  positions=(0, 0.55, 1), extend=True)
-            canvas.rect(0, 0, w, h, stroke=0, fill=1)
-        except Exception:      # bản ReportLab cũ không có gradient: giữ nền đặc
-            pass
         # khung vàng mảnh ở góc trên phải
-        canvas.setStrokeColor(GOLD)
+        canvas.setStrokeColor(GOLD_L)
         canvas.setLineWidth(2)
         canvas.line(w - 46 * mm, h - 16 * mm, w - 16 * mm, h - 16 * mm)
         # chân bìa
-        canvas.setStrokeColor(colors.HexColor("#2a4260"))
+        canvas.setStrokeColor(colors.HexColor("#2b4360"))
         canvas.setLineWidth(0.6)
         canvas.line(16 * mm, 18 * mm, w - 16 * mm, 18 * mm)
         canvas.setFont(font, 7)
         canvas.setFillColor(colors.HexColor("#8fa3bd"))
         canvas.drawString(16 * mm, 13.5 * mm, "Daily News · FTU-kudo")
-        canvas.setFillColor(GOLD)
+        canvas.setFillColor(GOLD_L)
         canvas.drawRightString(w - 16 * mm, 13.5 * mm,
                                ("TIẾNG VIỆT · GMT+7" if ngon_ngu == "vi" else "ENGLISH · GMT+7"))
         canvas.restoreState()
@@ -1248,7 +1241,7 @@ def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file="", gioi_han=4)
                                            textColor=GOLD, tracking=2.4))]
         for m in bao_cao["sections"]:
             luong.append(Paragraph(
-                _esc(_s(m["title"])) + "  <font color='#e8b64c'>·  " +
+                _esc(_s(m["title"])) + "  <font color='#c9a227'>·  " +
                 _esc(_dem_tin(len(m["items"]), ngon_ngu)) + "</font>",
                 ParagraphStyle("tli", fontName=font, fontSize=8.8, leading=15,
                                textColor=colors.HexColor("#e6ecf5"))))
@@ -1291,7 +1284,8 @@ def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file="", gioi_han=4)
                 Paragraph(_esc(c["tom_tat_trong"].format(n=tong_phu_hop, k=so_muc)),
                           ParagraphStyle("nhc", fontName=font, fontSize=7, leading=12.5,
                                          textColor=MUTED, alignment=2)),
-            ]], colWidths=[doc.width - 34 * mm, 34 * mm], hAlign="LEFT")
+            # trừ 12pt đệm 2 bên của khung tóm tắt (6pt + 6pt) để không tràn mép phải
+            ]], colWidths=[doc.width - 12 - 34 * mm, 34 * mm], hAlign="LEFT")
             tieu_de_nhom.setStyle(TableStyle([
                 ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
                 ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),

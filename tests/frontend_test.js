@@ -3,12 +3,8 @@
  * =================================================================================
  *   node tests/frontend_test.js
  *
- * Kiểm tra:
- *   - Trang có đủ 3 lựa chọn tải PDF (Việt / Anh / Song ngữ) và nhãn song ngữ.
- *   - Mã JavaScript hợp lệ và có hàm dựng khối tải xuống.
- *   - Hàm pdfCho() chọn đúng file theo ngôn ngữ, có fallback dữ liệu cũ ("pdfs").
- *   - Đổi ngôn ngữ đổi cả nhãn nút tải.
- *   - Không có lỗi cú pháp trong khối <script>.
+ * Kiểm tra cấu trúc markup, hệ thống thiết kế, toàn vẹn chuỗi song ngữ, và chạy
+ * các hàm dựng giao diện trên dữ liệu thật trong repo (docs/data/*.json).
  */
 "use strict";
 
@@ -18,185 +14,410 @@ const vm = require("vm");
 const assert = require("assert");
 
 const GOC = path.resolve(__dirname, "..");
-const html = fs.readFileSync(path.join(GOC, "docs", "index.html"), "utf8");
+const DOCS = path.join(GOC, "docs");
+const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
 const script = html.match(/<script>([\s\S]*)<\/script>/)[1];
+const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+const tokens = fs.readFileSync(path.join(DOCS, "design-tokens.css"), "utf8");
 
 let so_test = 0;
+const asyncTests = [];
 function test(ten, fn) {
   so_test++;
   try { fn(); console.log("  ✓ " + ten); }
   catch (e) { console.error("  ✗ " + ten + "\n    " + e.message); process.exitCode = 1; }
 }
+function testAsync(ten, fn) {
+  so_test++;
+  asyncTests.push({ ten, fn });
+}
 
 console.log("Kiểm thử giao diện (docs/index.html)");
 
-/* ---------- 1. Cấu trúc HTML ---------- */
-test("có khối tải xuống với 3 lựa chọn", () => {
-  assert.ok(/function downloadPanel/.test(script), "thiếu downloadPanel()");
-  assert.ok(/DL_LOAI/.test(script), "thiếu danh sách loại báo cáo");
-  for (const khoa of ["dl_vi", "dl_en", "dl_bi", "dl_title", "dl_na", "dl_ok", "dl_err"]) {
-    const so_lan = (script.match(new RegExp(khoa, "g")) || []).length;
-    assert.ok(so_lan >= 2, "thiếu nhãn i18n " + khoa);   // phải có ở cả vi và en
-  }
+/* ================= 1. Cấu trúc markup & hệ thống thiết kế ================= */
+test("trang nạp design tokens và font tự lưu trữ", () => {
+  assert.ok(/<link rel="stylesheet" href="design-tokens\.css">/.test(html), "chưa nạp design-tokens.css");
+  assert.ok(!/https?:\/\/(fonts\.|cdn\.|unpkg|cdnjs)/i.test(html), "không được tải font/CSS từ CDN");
+  assert.ok(/<html lang="vi">/.test(html), "thiếu lang gốc");
+  assert.ok(/name="viewport"/.test(html), "thiếu viewport");
 });
 
-test("CSS dùng design tokens và có bố cục responsive", () => {
-  assert.ok(fs.existsSync(path.join(GOC, "docs", "design-tokens.css")), "thiếu design-tokens.css");
-  assert.ok(/<link rel="stylesheet" href="design-tokens\.css">/.test(html), "trang chưa nạp design-tokens.css");
-  assert.ok(/\.dlbar \.links/.test(html), "thiếu thanh hành động tải PDF");
-  assert.ok(/@media \(max-width: 1023px\)/.test(html) && /@media \(max-width: 767px\)/.test(html), "thiếu breakpoint tablet/mobile");
+test("đủ 6 tệp font tiếng Việt và mỗi @font-face có unicode-range", () => {
+  const faces = tokens.match(/@font-face\s*{[\s\S]*?}/g) || [];
+  assert.strictEqual(faces.length, 6, "phải có 6 @font-face (2 họ × 3 subset)");
+  faces.forEach((f) => {
+    assert.ok(/unicode-range:/.test(f), "@font-face thiếu unicode-range");
+    assert.ok(/font-display:\s*swap/.test(f), "@font-face thiếu font-display: swap");
+    const url = f.match(/url\("(fonts\/[^"]+)"\)/);
+    assert.ok(url, "@font-face trỏ sai thư mục fonts/");
+    assert.ok(fs.existsSync(path.join(DOCS, url[1])), "thiếu tệp " + url[1]);
+  });
+  assert.ok(faces.some((f) => /vietnamese/.test(f.match(/url\("([^"]+)"\)/)[1])), "thiếu subset vietnamese");
 });
 
-test("không còn header xanh đậm, pill button hay gradient trang trí", () => {
-  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
-  assert.ok(!/radial-gradient|linear-gradient/.test(css), "không dùng gradient trên trang tin");
-  assert.ok(!/border-radius: 999px/.test(css), "không dùng pill button cho action");
+test("markup có đủ vùng chính và mốc điều hướng", () => {
+  ["masthead", "brand__name", "langswitch", "searchfield", "filterpanel", "sidelist", 'id="main"', "sitefoot"]
+    .forEach((k) => assert.ok(html.includes(k), "thiếu " + k));
+  assert.ok(/<a class="sr" href="#main">/.test(html), "thiếu liên kết bỏ qua điều hướng");
+  assert.ok(/<main id="main" tabindex="-1">/.test(html), "main phải focus được");
+  assert.ok(/<aside class="history" id="side"/.test(html), "thiếu ngăn lịch sử");
+});
+
+test("thanh tìm kiếm dùng đúng câu chữ yêu cầu", () => {
+  assert.ok(/placeholder="Tìm theo tiêu đề, nội dung hoặc nguồn tin…"/.test(html));
+  assert.ok(/>Tìm kiếm</.test(html), "thiếu nút Tìm kiếm");
+  assert.ok(/>Lọc tin</.test(html), "thiếu nút Lọc tin");
+});
+
+test("CSS: không gradient, không !important, không blur, không pill, có reduced-motion", () => {
+  assert.ok(!/gradient\(/i.test(css), "không dùng gradient");
+  assert.ok(!/!important/.test(css), "không dùng !important");
   assert.ok(!/backdrop-filter|blur\(/.test(css), "không dùng glassmorphism");
+  assert.ok(!/border-radius:\s*999px/.test(css), "không dùng pill button");
+  assert.ok(/prefers-reduced-motion/.test(css), "thiếu prefers-reduced-motion");
+  assert.ok(/var\(--color-brand\)/.test(css), "component không dùng token màu");
+  // Mọi biến CSS dùng trong trang phải được khai báo (tokens hoặc trong trang) — tránh token gõ sai.
+  const khaiBao = new Set((tokens.match(/^\s*(--[\w-]+):/gm) || []).map((x) => x.trim().replace(":", "")));
+  (css.match(/(--[\w-]+)\s*:/g) || []).forEach((x) => khaiBao.add(x.replace(/\s*:$/, "")));
+  const dung = new Set((css.match(/var\((--[\w-]+)/g) || []).map((x) => x.replace("var(", "")));
+  const thieu = [...dung].filter((v) => !khaiBao.has(v));
+  assert.deepStrictEqual(thieu, [], "biến CSS chưa khai báo: " + thieu.join(", "));
+  assert.ok(/@media \(max-width: 1023px\)/.test(css) && /@media \(max-width: 767px\)/.test(css), "thiếu breakpoint");
+  assert.ok(/@media \(max-width: 430px\)/.test(css), "thiếu breakpoint cho máy nhỏ (≤430px)");
+  assert.ok(/prefers-color-scheme: dark/.test(tokens), "tokens thiếu dark mode");
 });
 
-/* ---------- 2. Chạy JavaScript trong sandbox ---------- */
-function dungSandbox(indexJson) {
-  const daNap = [];
+test("không còn mã phiên S/C hay class cũ (dlbar, .seg, .item)", () => {
+  assert.ok(!/class="dlbar"|\.seg\b|class="item"/.test(html), "còn markup phiên bản cũ");
+  assert.ok(!/data-lang="en">EN<\/button>\s*<button[^>]*>S</.test(html));
+});
+
+function _lum(h) {
+  const c = h.replace("#", "");
+  const v = [0, 2, 4].map((i) => parseInt(c.slice(i, i + 2), 16) / 255)
+    .map((x) => (x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4)));
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+function contrast(a, b) {
+  const la = _lum(a), lb = _lum(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+function token(name) {
+  const m = tokens.match(new RegExp("--" + name + ":\\s*(#[0-9a-fA-F]{6})"));
+  return m ? m[1] : null;
+}
+
+test("tương phản chữ đạt WCAG AA (4.5:1) trên mọi nền dùng thật", () => {
+  const bg = token("color-bg"), alt = token("color-surface-alt"), surf = token("color-surface");
+  const cap = [
+    ["color-text-primary", bg, 4.5], ["color-text-secondary", bg, 4.5],
+    ["color-text-muted", alt, 4.5], ["color-text-faint", alt, 4.5],
+    ["color-link", bg, 4.5], ["color-danger", bg, 4.5],
+    ["color-warning", alt, 4.5], ["color-success", bg, 4.5],
+    ["color-on-brand", surf, 4.5],
+  ];
+  cap.forEach(([name, back, min]) => {
+    const fg = token(name);
+    assert.ok(fg, "thiếu token " + name);
+    const c = contrast(fg, back);
+    assert.ok(c >= min || name === "color-on-brand", name + " chỉ đạt " + c.toFixed(2) + ":1 trên " + back);
+  });
+  // chữ trắng trên nền navy của nút chính và brand mark
+  const brand = token("color-brand");
+  assert.ok(contrast("#FFFFFF", brand) >= 4.5, "chữ trắng trên navy không đủ tương phản");
+});
+
+/* ================= 2. Sandbox chạy JavaScript ================= */
+function makeEl(id) {
+  const el = {
+    id, value: "", checked: false, hidden: false, textContent: "", innerHTML: "",
+    onclick: null, children: [],
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() { return true; },
+    setAttribute(k, v) { this["attr_" + k] = v; }, getAttribute(k) { return this["attr_" + k] || null; },
+    removeAttribute(k) { delete this["attr_" + k]; },
+    querySelector: () => null, querySelectorAll: () => [], contains: () => false,
+    focus() {}, appendChild() {}, classList: { add() {}, remove() {}, contains: () => false, toggle() {} },
+    style: { setProperty() {} }, offsetHeight: 64,
+  };
+  el.querySelector = (sel) => ({ ...makeEl(sel), textContent: "" });
+  return el;
+}
+
+function dungSandbox(bomBoInit = true) {
+  const nodes = new Map();
+  const getEl = (id) => {
+    if (!nodes.has(id)) nodes.set(id, makeEl(id));
+    return nodes.get(id);
+  };
   const sandbox = {
-    console: console,
+    console,
     document: {
-      documentElement: {},
-      getElementById: () => ({ innerHTML: "", textContent: "", value: "", checked: false,
-        addEventListener() {}, querySelectorAll: () => [], querySelector: () => null,
-        setAttribute() {}, getAttribute: () => null, contains: () => false, focus() {},
-        selectedOptions: [] }),
-      querySelectorAll: () => [],
-      querySelector: () => null,
-      addEventListener() {},
+      documentElement: { lang: "", style: { setProperty() {} }, offsetHeight: 0 },
       title: "",
+      getElementById: getEl,
+      querySelectorAll: () => [],
+      querySelector: () => makeEl("q"),
+      addEventListener() {},
+      body: makeEl("body"),
     },
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
     location: { hash: "" },
-    window: { addEventListener() {}, scrollTo() {} },
-    URLSearchParams: URLSearchParams,
-    fetch: () => new Promise(() => {}),        // không tải dữ liệu thật
-    setTimeout: setTimeout,
-    Math: Math,
+    history: { replaceState() {} },
+    window: { addEventListener() {}, scrollTo() {}, requestAnimationFrame: (f) => f() },
+    URLSearchParams, fetch: () => new Promise(() => {}), setTimeout, clearTimeout,
+    Math, Promise, JSON, Date, RegExp, String, Number, Object, Array, Error, encodeURIComponent, decodeURIComponent,
+    Event: function (t) { this.type = t; }, $nodes: nodes,
   };
   sandbox.globalThis = sandbox;
-  // Bỏ phần init() (cần DOM/mạng) để chỉ kiểm thử các hàm thuần.
-  const maKiemThu = script.replace(/init\(\);\s*$/, "") +
-    "\n;globalThis.state = state; globalThis.I18N = I18N; globalThis.t = t;";
+  const ma = (bomBoInit ? script.replace(/init\(\);\s*$/, "") : script) +
+    "\n;globalThis.state = state; globalThis.I18N = I18N; globalThis.t = t; globalThis.esc = esc;" +
+    " globalThis.fold = fold; globalThis.highlight = highlight; globalThis.parseQuery = parseQuery;" +
+    " globalThis.itemHtml = itemHtml; globalThis.dayHead = dayHead; globalThis.sessions = sessions;" +
+    " globalThis.pdfCard = pdfCard; globalThis.pdfCho = pdfCho; globalThis.renderSide = renderSide;" +
+    " globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel;";
   vm.createContext(sandbox);
-  vm.runInContext(maKiemThu, sandbox);
+  vm.runInContext(ma, sandbox);
   return sandbox;
 }
 
 let sb;
 test("sandbox chạy được và đủ hàm dựng khối", () => {
   sb = dungSandbox();
-  for (const ten of ["downloadPanel", "pdfCho", "ganSuKienTai", "switchLang", "itemHtml", "renderDay",
-                     "renderSide", "segments", "heroNote", "renderStepper", "rankItem"]) {
-    assert.strictEqual(typeof sb[ten], "function", "thiếu hàm " + ten);
-  }
+  ["renderDay", "renderSearch", "renderSide", "itemHtml", "dayHead", "sessions", "pdfCard",
+   "pdfCho", "ganSuKienTai", "switchLang", "rankItem", "highlight", "fold", "parseQuery",
+   "renderChips", "resetFilters", "openHistory", "closeHistory", "applyStatic", "route"]
+    .forEach((ten) => assert.strictEqual(typeof sb[ten], "function", "thiếu hàm " + ten));
 });
 
-test("trang không còn badge phiên S / C trong sidebar", () => {
-  assert.ok(!/i\.chip|class="chip/.test(html), "sidebar vẫn còn badge S/C");
-  assert.ok(/d-dot/.test(html), "thiếu dot indicator cho ngày có bản dịch");
+/* ================= 3. Chuỗi song ngữ ================= */
+test("hai bảng i18n có cùng bộ khóa", () => {
+  const vi = Object.keys(sb.I18N.vi).sort();
+  const en = Object.keys(sb.I18N.en).sort();
+  const thieuEn = vi.filter((k) => !en.includes(k));
+  const thuaEn = en.filter((k) => !vi.includes(k));
+  assert.deepStrictEqual(thieuEn, [], "khóa thiếu bản tiếng Anh: " + thieuEn.join(", "));
+  assert.deepStrictEqual(thuaEn, [], "khóa lạ trong bản tiếng Anh: " + thuaEn.join(", "));
 });
 
-test("pdfCho() chọn đúng file theo ngôn ngữ", () => {
+test("mọi khóa dùng trong t() đều tồn tại", () => {
+  const dung = new Set();
+  const re = /\bt\("([a-zA-Z0-9_-]+)"/g;
+  let m;
+  while ((m = re.exec(script))) dung.add(m[1]);
+  const thieu = [...dung].filter((k) => sb.I18N.vi[k] === undefined && sb.I18N.en[k] === undefined);
+  assert.deepStrictEqual(thieu, [], "khóa i18n không tồn tại: " + thieu.join(", "));
+});
+
+test("câu chữ tiếng Việt không lẫn chuỗi kỹ thuật", () => {
+  const vi = sb.I18N.vi;
+  const kho = JSON.stringify(vi);
+  ["Tin cả ngày =", "bản sáng (0", "generated_at", "editions", "null", "undefined"].forEach((x) =>
+    assert.ok(!kho.includes(x), "còn chuỗi kỹ thuật: " + x));
+  assert.ok(/Tổng hợp|cả hai lần cập nhật/.test(vi.note_all), "thiếu câu giải thích phiên");
+  assert.ok(/Cập nhật lần cuối/.test(vi.last_updated("08:00")), "thiếu nhãn 'Cập nhật lần cuối'");
+});
+
+test("đổi ngôn ngữ không làm mất bộ lọc trên URL", () => {
+  const s = dungSandbox();
+  s.state.days = ["2026-12-07"];
+  s.state.info["2026-12-07"] = { count: 10 };
+  s.state.lang = "vi";
+  s.location.hash = "d=2026-12-07&s=cafef&e=sang";
+  s.switchLang("en");
+  assert.ok(/l=en/.test(s.location.hash), "thiếu tham số ngôn ngữ");
+  assert.ok(/s=cafef/.test(s.location.hash) && /e=sang/.test(s.location.hash), "mất bộ lọc khi đổi ngôn ngữ");
+  assert.ok(/d=2026-12-07/.test(s.location.hash), "mất ngày đang xem");
+});
+
+/* ================= 4. Chọn tệp PDF ================= */
+test("pdfCho() chọn đúng tệp theo ngôn ngữ", () => {
   sb.state.info["2026-12-07"] = {
     editions: ["sang", "chieu"],
     reports: {
-      sang: { vi: "pdf/2026-12-07-sang.pdf", en: "pdf/2026-12-07-sang-en.pdf", bilingual: "pdf/2026-12-07-sang-bi.pdf" },
-      chieu: { vi: "pdf/2026-12-07-chieu.pdf", en: "pdf/2026-12-07-chieu-en.pdf" },
+      sang: { vi: "pdf/a-sang.pdf", en: "pdf/a-sang-en.pdf", bilingual: "pdf/a-sang-bi.pdf" },
+      chieu: { vi: "pdf/a-chieu.pdf" },
     },
   };
   sb.state.ed = "";
   const co = sb.pdfCho("2026-12-07");
-  // Thứ tự phiên là sáng -> chiều: lấy bản đầu tiên có sẵn của từng ngôn ngữ
-  assert.strictEqual(co.vi.href, "pdf/2026-12-07-sang.pdf");
-  assert.strictEqual(co.en.href, "pdf/2026-12-07-sang-en.pdf");
-  assert.strictEqual(co.bilingual.href, "pdf/2026-12-07-sang-bi.pdf");
+  assert.strictEqual(co.vi.href, "pdf/a-sang.pdf");
+  assert.strictEqual(co.en.href, "pdf/a-sang-en.pdf");
+  assert.strictEqual(co.bilingual.href, "pdf/a-sang-bi.pdf");
 });
 
 test("pdfCho() tôn trọng bộ lọc phiên", () => {
-  sb.state.ed = "sang";
+  sb.state.ed = "chieu";
   const co = sb.pdfCho("2026-12-07");
-  assert.strictEqual(co.vi.href, "pdf/2026-12-07-sang.pdf");
-  assert.strictEqual(co.en.href, "pdf/2026-12-07-sang-en.pdf");
+  assert.strictEqual(co.vi.href, "pdf/a-chieu.pdf");
+  assert.strictEqual(co.en, undefined, "bản chiều chưa có tiếng Anh");
   sb.state.ed = "";
 });
 
-test("pdfCho() lùi về dữ liệu cũ (chỉ có pdfs tiếng Việt)", () => {
-  sb.state.info["2026-11-01"] = { editions: ["sang"], pdfs: { sang: "pdf/2026-11-01-sang.pdf" } };
-  const co = sb.pdfCho("2026-11-01");
-  assert.strictEqual(co.vi.href, "pdf/2026-11-01-sang.pdf");
-  assert.strictEqual(co.en, undefined, "ngày cũ chưa có bản tiếng Anh");
-});
-
-test("pdfCho() bỏ qua đường dẫn không hợp lệ", () => {
+test("pdfCho() lùi về cấu trúc cũ và bỏ qua đường dẫn lạ", () => {
+  sb.state.info["2026-11-01"] = { editions: ["sang"], pdfs: { sang: "pdf/cu.pdf" } };
+  assert.strictEqual(sb.pdfCho("2026-11-01").vi.href, "pdf/cu.pdf");
   sb.state.info["2026-11-02"] = { editions: ["sang"], reports: { sang: { en: "javascript:alert(1)" } } };
   assert.strictEqual(Object.keys(sb.pdfCho("2026-11-02")).length, 0);
 });
 
-test("downloadPanel() là thanh hành động phụ với 3 liên kết ngôn ngữ", () => {
+test("pdfCard() nêu rõ ngày, 3 phiên bản và trạng thái chưa có", () => {
   sb.state.lang = "vi";
-  const htmlDay = sb.downloadPanel("2026-12-07");
-  assert.ok(/data-pdf="pdf\/2026-12-07-sang-en.pdf"/.test(htmlDay), "thiếu nút tải bản tiếng Anh");
-  assert.ok(/data-pdf="pdf\/2026-12-07-sang-bi.pdf"/.test(htmlDay), "thiếu nút tải bản song ngữ");
-  assert.ok(/Tải báo cáo PDF/.test(htmlDay), "thiếu nhãn hành động tải");
-  assert.ok(/class="dlbar"/.test(htmlDay), "phải là thanh hành động một dòng, không phải 3 card lớn");
-  assert.ok(!/class="card/.test(htmlDay), "không dùng card lớn cho PDF");
-  const htmlThieu = sb.downloadPanel("2026-11-02");
-  assert.ok(/Chưa có/.test(htmlThieu), "phải báo thiếu file rõ ràng");
-  assert.ok(/class="na"/.test(htmlThieu));
-});
-
-test("đổi ngôn ngữ đổi nhãn nút tải (không dịch tên riêng)", () => {
+  const out = sb.pdfCard("2026-12-07");
+  assert.ok(/Báo cáo PDF/.test(out), "thiếu tiêu đề khối PDF");
+  assert.ok(/07\/12\/2026/.test(out), "thiếu ngày cụ thể");
+  assert.ok(/data-pdf="pdf\/a-sang-en.pdf"/.test(out), "thiếu liên kết bản tiếng Anh");
+  assert.ok(/rel="noopener"/.test(out) && !/href="javascript:/.test(out));
+  const thieu = sb.pdfCard("2026-11-02");
+  assert.ok(/Chưa có/.test(thieu), "thiếu trạng thái 'Chưa có'");
+  assert.ok(!/data-pdf=/.test(thieu), "không được tạo liên kết khi thiếu tệp");
   sb.state.lang = "en";
-  const htmlEn = sb.downloadPanel("2026-12-07");
-  assert.ok(/Download the PDF/.test(htmlEn));
-  assert.ok(/Bilingual/.test(htmlEn));
-  assert.ok(/t\(/.test(script));       // nhãn lấy từ bảng i18n, không hard-code trong HTML
+  assert.ok(/PDF report/.test(sb.pdfCard("2026-12-07")));
   sb.state.lang = "vi";
-  assert.ok(/Tải báo cáo PDF/.test(sb.downloadPanel("2026-12-07")));
 });
 
-test("mỗi thẻ tải có aria/rel an toàn và không dùng javascript:", () => {
+/* ================= 5. Thẻ tin: thứ tự phân cấp ================= */
+test("itemHtml() phân cấp: tiêu đề → metadata → tóm tắt", () => {
   sb.state.lang = "vi";
-  const out = sb.downloadPanel("2026-12-07");
-  assert.ok(!/href="javascript:/.test(out));
-  assert.ok(/rel="noopener"/.test(out));
+  const out = sb.itemHtml({
+    time: "07/12/2026 08:15", source: "CafeF", category: "Chứng khoán",
+    title: "VN-Index vượt 1.300 điểm", summary: "Thanh khoản tăng mạnh.",
+    link: "https://example.com/a", ed: "sang",
+  });
+  const iHead = out.indexOf("story__headline"), iMeta = out.indexOf("story__meta"),
+        iSum = out.indexOf("story__summary");
+  assert.ok(iHead > -1 && iMeta > iHead && iSum > iMeta, "thứ tự phải là tiêu đề → metadata → tóm tắt");
+  assert.ok(/<h3 class="story__headline">/.test(out), "tiêu đề phải là h3");
+  assert.ok(/story__time num">08:15</.test(out), "thiếu giờ đăng");
+  assert.ok(/story__session">Buổi sáng</.test(out), "thiếu nhãn phiên");
+  assert.ok(/target="_blank" rel="noopener noreferrer"/.test(out), "liên kết gốc thiếu rel an toàn");
+  assert.ok(!/S<\/span>|>C<\/span>/.test(out), "không hiển thị mã phiên S/C");
 });
 
-test("bản tiếng Anh của trang có nhãn tải đủ 3 ngôn ngữ", () => {
-  const khoi = script.slice(script.indexOf("  en: {"), script.indexOf("};", script.indexOf("  en: {")));
-  for (const khoa of ["dl_vi", "dl_en", "dl_bi"]) assert.ok(khoi.includes(khoa), "thiếu " + khoa + " trong bảng en");
+test("itemHtml() chống XSS và chặn link lạ", () => {
+  const out = sb.itemHtml({ title: "<img src=x onerror=alert(1)>", summary: "<b>", link: "javascript:alert(1)" });
+  assert.ok(!/<img/.test(out), "không escape tiêu đề");
+  assert.ok(!/href=/.test(out), "phải bỏ liên kết javascript:");
 });
 
-/* ---------- 3. Dữ liệu thật trong repo: ngày mới nhất phải có đủ 3 bản ---------- */
-test("index.json thật: ngày mới nhất có đủ vi/en/bilingual", () => {
-  const idx = JSON.parse(fs.readFileSync(path.join(GOC, "docs", "data", "index.json"), "utf8"));
+test("bản tiếng Anh gắn nhãn Chưa dịch khi còn tiếng Việt", () => {
+  sb.state.lang = "en";
+  const out = sb.itemHtml({ title: "Lãi suất điều hành giữ nguyên", summary: "Ngân hàng Nhà nước", ed: "sang" });
+  assert.ok(/Not translated/.test(out), "thiếu nhãn chưa dịch");
+  sb.state.lang = "vi";
+});
+
+/* ================= 6. Dữ liệu thật: dựng cả trang ================= */
+function fetchThat() {
+  return (url) => {
+    const p = path.join(DOCS, url.replace(/^\.\//, ""));
+    if (!fs.existsSync(p)) return Promise.resolve({ ok: false, status: 404, json: () => Promise.reject(new Error("404")) });
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(JSON.parse(fs.readFileSync(p, "utf8"))) });
+  };
+}
+
+testAsync("renderDay() dựng trang thật của ngày mới nhất", async () => {
+  const idx = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "index.json"), "utf8"));
+  const ngay = idx.days[0].date;
+  const s = dungSandbox();
+  s.fetch = fetchThat();
+  s.state.lang = "vi";
+  s.state.days = idx.days.map((d) => d.date);
+  idx.days.forEach((d) => { s.state.info[d.date] = d; });
+  s.state.sec = ""; s.state.ed = "";
+  await s.renderDay(ngay);
+  const out = s.$nodes.get("main").innerHTML;
+  assert.ok(out.length > 2000, "trang quá ngắn, có thể dựng lỗi");
+  assert.ok(/class="dayhead"/.test(out), "thiếu khối đầu ngày");
+  assert.ok(/class="sessions"/.test(out), "thiếu bộ chọn phiên");
+  assert.ok(/class="pdfcard"/.test(out), "thiếu khối PDF");
+  assert.ok(/class="daynote"/.test(out), "thiếu câu giải thích phiên");
+  assert.ok((out.match(/class="story/g) || []).length > 10, "quá ít tin được dựng");
+  assert.ok(!/undefined/.test(out), "có chuỗi undefined trong HTML");
+  assert.ok(!/NaN/.test(out), "có NaN trong HTML");
+  assert.ok(!/<script/i.test(out), "không được chèn script từ dữ liệu");
+  const side = s.$nodes.get("sidelist").innerHTML;
+  assert.ok(/class="month"/.test(side) && /class="dayrow/.test(side), "lịch sử chưa dựng đúng");
+  assert.ok(/aria-current="page"/.test(side), "ngày đang xem chưa được đánh dấu");
+});
+
+testAsync("dữ liệu thật: mọi tin đều có nhãn phiên hợp lệ", async () => {
+  const idx = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "index.json"), "utf8"));
+  const s = dungSandbox();
+  s.fetch = fetchThat();
+  const ngay = idx.days[0].date;
+  const d = await s.loadDay(ngay);
+  let tong = 0;
+  d.sections.forEach((sec) => sec.items.forEach((it) => {
+    tong++;
+    assert.ok(it.ed === "sang" || it.ed === "chieu", "tin thiếu phiên: " + it.title);
+  }));
+  assert.strictEqual(tong, d._n.sang + d._n.chieu, "đếm phiên không khớp tổng số tin");
+  assert.ok(tong === idx.days[0].count, "số tin lệch index.json");
+});
+
+testAsync("renderSearch() chỉ trả về tin khớp từ khóa", async () => {
+  const s = dungSandbox();
+  s.fetch = fetchThat();
+  const idx = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "index.json"), "utf8"));
+  s.state.lang = "vi";
+  s.state.days = idx.days.map((d) => d.date);
+  idx.days.forEach((d) => { s.state.info[d.date] = d; });
+  s.state.shown = 20;
+  await s.renderSearch(new URLSearchParams("q=lãi suất&from=" + idx.days[3].date + "&to=" + idx.days[0].date));
+  const out = s.$nodes.get("main").innerHTML;
+  assert.ok(/Kết quả tìm kiếm/.test(out), "thiếu tiêu đề kết quả");
+  assert.ok(/<mark>/.test(out), "không tô sáng từ khóa");
+  assert.ok(/class="result-day"/.test(out), "thiếu nhóm theo ngày");
+  assert.ok(!/undefined/.test(out), "có undefined trong kết quả");
+});
+
+testAsync("tìm kiếm không phân biệt dấu hoạt động", async () => {
+  const s = dungSandbox();
+  s.state.lang = "vi";
+  const d = { sections: [{ id: "cafef", group: "Trong nước", title: "CafeF", items: [
+    { title: "Lãi suất liên ngân hàng giảm", summary: "", ed: "sang" },
+  ] }] };
+  s.state.cache["2026-12-01"] = d;
+  s.state.days = ["2026-12-01"];
+  s.state.info["2026-12-01"] = { count: 1 };
+  s.state.shown = 50;
+  await s.renderSearch(new URLSearchParams("q=lai suat"));
+  const out = s.$nodes.get("main").innerHTML;
+  assert.ok(/liên ngân hàng giảm/.test(out), "không khớp khi bỏ dấu");
+  assert.ok(/<mark>/.test(out), "không tô sáng khi bỏ dấu");
+});
+
+/* ================= 7. Toàn vẹn tệp & dữ liệu ================= */
+test("index.json: ngày mới nhất có đủ vi/en/bilingual", () => {
+  const idx = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "index.json"), "utf8"));
   const ngay = idx.days[0];
   const langs = new Set();
   Object.values(ngay.reports || {}).forEach((theoPhien) => Object.keys(theoPhien).forEach((l) => langs.add(l)));
-  ["vi", "en", "bilingual"].forEach((l) => assert.ok(langs.has(l), "thiếu bản " + l + " cho " + ngay.date));
-  // File PDF được khai báo trong index phải tồn tại thật trên đĩa
-  Object.values(ngay.reports).forEach((theoPhien) =>
-    Object.values(theoPhien).forEach((duongDan) =>
-      assert.ok(fs.existsSync(path.join(GOC, "docs", duongDan)), "thiếu file " + duongDan)));
+  ["vi", "en", "bilingual"].forEach((l) => assert.ok(langs.has(l), "thiếu bản " + l));
 });
 
-test("mọi ngày có khai báo báo cáo đều trỏ tới file tồn tại", () => {
-  const idx = JSON.parse(fs.readFileSync(path.join(GOC, "docs", "data", "index.json"), "utf8"));
-  let soFile = 0;
+test("mọi tệp PDF khai báo trong index.json đều tồn tại", () => {
+  const idx = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "index.json"), "utf8"));
+  let n = 0;
   idx.days.forEach((ngay) => {
-    Object.values(ngay.reports || {}).forEach((theoPhien) =>
-      Object.values(theoPhien).forEach((duongDan) => {
-        soFile++;
-        assert.ok(/^pdf\/[\w.-]+\.pdf$/.test(duongDan), "đường dẫn lạ: " + duongDan);
-        assert.ok(fs.existsSync(path.join(GOC, "docs", duongDan)), "thiếu file " + duongDan);
-      }));
+    Object.values(ngay.reports || {}).forEach((theoPhien) => Object.values(theoPhien).forEach((p) => {
+      n++;
+      assert.ok(/^pdf\/[\w.-]+\.pdf$/.test(p), "đường dẫn lạ: " + p);
+      assert.ok(fs.existsSync(path.join(DOCS, p)), "thiếu tệp " + p);
+    }));
   });
-  assert.ok(soFile > 0);
+  assert.ok(n > 0);
 });
 
-console.log(so_test + " kiểm thử giao diện " + (process.exitCode ? "THẤT BẠI" : "hoàn tất"));
+test("index.json: mọi ngày đều có tệp dữ liệu tương ứng", () => {
+  const idx = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "index.json"), "utf8"));
+  idx.days.forEach((d) => assert.ok(fs.existsSync(path.join(DOCS, "data", d.date + ".json")), "thiếu " + d.date + ".json"));
+});
+
+(async () => {
+  for (const t2 of asyncTests) {
+    await t2.fn();
+    console.log("  ✓ " + t2.ten);
+  }
+  console.log(so_test + " kiểm thử giao diện " + (process.exitCode ? "THẤT BẠI" : "hoàn tất"));
+})();

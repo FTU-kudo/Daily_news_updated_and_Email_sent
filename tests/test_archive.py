@@ -175,9 +175,22 @@ def test_phien_tu_gio():
 # ----------------------------------------------------------------------
 # Công cụ xuất bù PDF tiếng Anh / song ngữ cho kho cũ
 # ----------------------------------------------------------------------
+def test_backfill_suy_phien_cho_ban_ghi_cu_thieu_editions(kho_tam):
+    """Bản ghi cũ (chỉ có generated_at) phải được suy phiên giống archive.xay_lai_index()."""
+    # kho_tam phải được bật TRƯỚC khi import: backfill_pdfs giữ bản sao DATA_DIR/PDF_DIR.
+    import tools.backfill_pdfs as bf
+
+    assert bf._phien_cua_ngay({"generated_at": "14:49 ngày 04/10/2026"}) == ["chieu"]
+    assert bf._phien_cua_ngay({"generated_at": "07:31 ngày 04/10/2026"}) == ["sang"]
+    assert bf._phien_cua_ngay({"editions": {"sang": {}}}) == ["sang"]
+
+
 def test_backfill_tao_bo_sung_va_khong_ghi_de(kho_tam, monkeypatch):
     import importlib
     import tools.backfill_pdfs as bf
+
+    # Nạp lại để module đọc đúng DATA_DIR/PDF_DIR của kho tạm (fixture đã bật trước đó).
+    bf = importlib.reload(bf)
 
     # Kho tạm: 1 ngày có PDF tiếng Việt sẵn, 1 ngày chưa có gì
     archive.luu_ban_tin(_df(_tin("Tin A")), None, None, None, None,
