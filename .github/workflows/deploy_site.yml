@@ -1,12 +1,11 @@
 name: Trien khai web khi docs thay doi
 
-# Moi khi docs/ thay doi tren main (sua bo cuc, sua PDF da phat hanh, merge PR...)
+# Moi khi main thay doi (sua bo cuc, sua PDF da phat hanh, merge PR...)
 # thi day lai thu muc docs len GitHub Pages — khong lay tin moi, khong goi AI.
+# Chi upload lai docs/, nen chay lai bao nhieu lan cung khong ton kem gi.
 on:
   push:
     branches: [main]
-    paths:
-      - "docs/**"
   workflow_dispatch: {}
 
 concurrency:
