@@ -195,7 +195,7 @@ function dungSandbox(bomBoInit = true) {
     "\n;globalThis.state = state; globalThis.I18N = I18N; globalThis.t = t; globalThis.esc = esc;" +
     " globalThis.fold = fold; globalThis.highlight = highlight; globalThis.parseQuery = parseQuery;" +
     " globalThis.itemHtml = itemHtml; globalThis.dayHead = dayHead; globalThis.sessions = sessions;" +
-    " globalThis.pdfCard = pdfCard; globalThis.pdfCho = pdfCho; globalThis.renderSide = renderSide;" +
+    " globalThis.pdfCard = pdfCard; globalThis.pdfCho = pdfCho; globalThis.dayNote = dayNote; globalThis.renderSide = renderSide;" +
     " globalThis.sessions = sessions; globalThis.dayMeta = dayMeta; globalThis.moTa = moTa; globalThis.biHtml = biHtml; globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel;";
   vm.createContext(sandbox);
   vm.runInContext(ma, sandbox);
@@ -507,6 +507,39 @@ test("chế độ song ngữ: bật/tắt qua tham số v=bi và có CSS hai c�
   assert.ok(/\.story__col--en\s*\{[^}]*border-left/.test(html), "thiếu vạch ngăn cột EN");
   assert.ok(/@media \(max-width: 767px\)[\s\S]{0,6000}\.story--bi\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\);/.test(html),
     "thiếu nhánh xếp chồng trên mobile");
+});
+
+/* ================= 6c. Bố cục đầu ngày hai cột ================= */
+test("đầu ngày: cột trái chỉ còn giờ cập nhật, chú thích + PDF sang cột phải", () => {
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  // Cột trái: dayMeta() không còn ghép câu giải thích phiên
+  const meta = sb.dayMeta({ sang: { generated_at: "07:31 ngày 07/12/2026" },
+                            chieu: { generated_at: "16:31 ngày 07/12/2026" } });
+  assert.ok(/07:31/.test(meta) && /16:31/.test(meta), "mất giờ cập nhật từng phiên");
+  assert.ok(!/cả hai lần cập nhật/.test(meta), "câu giải thích vẫn còn ở cột trái");
+  assert.ok(!/daynote|daymeta__sep/.test(meta), "cột trái còn phần tử của khối phụ");
+
+  // Markup: chú thích + PDF nằm trong .dayhead__aside, đặt sau hàng chọn phiên
+  assert.ok(/class="dayhead__aside"/.test(html), "thiếu cột phải của đầu ngày");
+  const iAside = html.indexOf('<div class="dayhead__aside">');
+  const iNote = html.indexOf('class="daynote"', iAside);
+  const iPdf = html.indexOf('pdfCard(date)', iAside);
+  assert.ok(iNote > iAside && iPdf > iNote, "chú thích/PDF chưa nằm trong cột phải");
+  assert.ok(html.indexOf('class="dayhead__aside"') > html.indexOf("sessions(date, has, data._n"),
+    "cột phải phải đặt sau hàng chọn phiên");
+
+  // CSS: lưới hai cột, aside giữ vùng riêng + vạch ngăn, có nhánh một cột cho màn hẹp
+  assert.ok(/\.dayhead\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) 340px/.test(html),
+    "thiếu lưới hai cột cho đầu ngày");
+  assert.ok(/\.dayhead__aside\s*\{[^}]*border-left:\s*1px solid/.test(html), "thiếu vạch ngăn cột phải");
+  assert.ok(/"top\s+aside"/.test(html), "thiếu khai báo vùng lưới");
+  const narrow = html.slice(html.indexOf("@media (max-width: 1023px)")).slice(0, 3000);
+  assert.ok(/\.dayhead\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);/.test(narrow),
+    "màn hẹp chưa về một cột");
+  assert.ok(/\.dayhead__aside\s*\{[^}]*border-left:\s*0/.test(narrow),
+    "màn hẹp vẫn còn vạch ngăn dọc");
+  assert.ok(/\.dayhead__aside \.pdflink\s*\{[^}]*flex:\s*1 1 0/.test(html),
+    "3 nút PDF chưa chia đều trong cột hẹp");
 });
 
 /* ================= 7. Toàn vẹn tệp & dữ liệu ================= */

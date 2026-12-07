@@ -321,7 +321,33 @@
   .dayrow__dot { width: 5px; height: 5px; border-radius: var(--radius-full); background: var(--color-gold); }
 
   /* ---------- Day header (masthead của ngày) ---------- */
-  .dayhead { padding-bottom: var(--space-5); border-bottom: 1px solid var(--color-border); }
+  /* Hai cột: nội dung ngày ở trái, chú thích + PDF ở phải.
+     Nhờ vậy cột trái kết thúc ngay dưới hàng chọn phiên, tin đầu tiên lên sớm. */
+  .dayhead {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-areas:
+      "top   aside"
+      "meta  aside"
+      "seg   aside"
+      "dmet  aside";
+    align-content: start;
+    column-gap: var(--space-10);
+    padding-bottom: var(--space-5);
+    border-bottom: 1px solid var(--color-border);
+  }
+  .dayhead > .dayhead__top { grid-area: top; }
+  .dayhead > .dayhead__meta { grid-area: meta; }
+  .dayhead > .sessions { grid-area: seg; }
+  .dayhead > .daymeta { grid-area: dmet; }
+  .dayhead__aside {
+    grid-area: aside;
+    display: flex; flex-direction: column; justify-content: flex-end;
+    gap: var(--space-3);
+    min-width: 0;
+    padding-left: var(--space-8);
+    border-left: 1px solid var(--color-border-subtle);
+  }
   .dayhead__top { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
   .eyebrow {
     display: block; margin-bottom: var(--space-3);
@@ -413,13 +439,20 @@
     color: var(--color-text-muted);
   }
   .daymeta__sep { padding: 0 var(--space-1); color: var(--color-text-faint); }
+  /* Chú thích phiên nằm ở cột phải, cỡ nhỏ hơn để không kéo cao đầu ngày */
+  .daynote {
+    margin: 0;
+    font-size: var(--text-sm); line-height: var(--leading-relaxed);
+    color: var(--color-text-muted);
+    max-width: 42ch;
+  }
 
   /* ---------- PDF ---------- */
-  /* Báo cáo PDF: một dòng mảnh, không chen giữa đầu ngày và tin đầu tiên */
+  /* Báo cáo PDF: một khối gọn trong cột phải của đầu ngày */
   .pdfcard {
     display: flex; align-items: center; flex-wrap: wrap;
     gap: var(--space-2) var(--space-3);
-    margin-top: var(--space-3);
+    margin: 0;
     padding: 0;
   }
   .pdfcard__icon {
@@ -446,8 +479,10 @@
   }
   .pdfcard__actions {
     display: flex; gap: var(--space-2); flex-wrap: wrap;
-    margin-left: auto;
+    flex: 1 1 100%;
   }
+  /* Trong cột hẹp, 3 nút PDF chia đều một hàng */
+  .dayhead__aside .pdflink { flex: 1 1 0; min-width: 0; justify-content: center; }
   .pdflink {
     display: inline-flex; align-items: center; gap: var(--space-2);
     height: 30px; padding: 0 var(--space-3);
@@ -643,6 +678,8 @@
 
   /* ---------- Responsive ---------- */
   @media (max-width: 1279px) {
+    .dayhead { grid-template-columns: minmax(0, 1fr) 300px; column-gap: var(--space-8); }
+    .dayhead__aside { padding-left: var(--space-6); }
     .shell { gap: var(--space-8); }
     :root { --sidebar-w: 224px; }
     .dayhead h1 { font-size: var(--text-4xl); }
@@ -650,6 +687,15 @@
   @media (max-width: 1023px) {
     .shell { grid-template-columns: minmax(0, 1fr); padding-top: var(--space-6); }
     main { max-width: none; }
+    /* Màn hẹp: đầu ngày về một cột, chú thích + PDF xuống dưới hàng chọn phiên */
+    .dayhead {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-areas: "top" "meta" "seg" "dmet" "aside";
+      column-gap: 0;
+    }
+    .dayhead__aside { padding-left: 0; border-left: 0; padding-top: var(--space-3); }
+    .dayhead .daynote { max-width: none; }
+    .dayhead__aside .pdflink { flex: 0 0 auto; }
 
     /* Sidebar thành drawer */
     .history {
@@ -1408,15 +1454,14 @@ function dayNote(has) {
   return t("note_all");
 }
 
+/* Cột trái: chỉ giờ cập nhật từng phiên (một dòng, sát hàng chọn phiên). */
 function dayMeta(has) {
   const g = gioPhien(has, "sang"), c = gioPhien(has, "chieu");
   const times = [];
   if (g) times.push(t("meta_sang_time", g));
   if (c) times.push(t("meta_chieu_time", c));
-  const right = dayNote(has);
-  if (!times.length) return '<p class="daymeta">' + esc(right) + "</p>";
-  return '<p class="daymeta">' + esc(times.join(" · ")) +
-    '<span class="daymeta__sep" aria-hidden="true">·</span>' + esc(right) + "</p>";
+  if (!times.length) return "";
+  return '<p class="daymeta">' + esc(times.join(" · ")) + "</p>";
 }
 
 function dayHead(date) {
@@ -1579,11 +1624,16 @@ async function renderDay(date) {
   const meta = (filtered ? t("meta_filtered", shown, total, parts) : t("meta_all", total)) +
     (last ? ' <span class="sep" aria-hidden="true">·</span> <span class="dayhead__upd">' + esc(t("last_updated", last)) + "</span>" : "");
 
+  // Đầu ngày hai cột: cột trái (ngày · số tin · chọn phiên · giờ cập nhật) kết thúc sớm,
+  // cột phải giữ phần chú thích và báo cáo PDF nên tin đầu tiên hiện ra ngay.
   let html = '<div class="dayhead">' + dayHead(date) +
       '<p class="dayhead__meta">' + meta + "</p>" +
       sessions(date, has, data._n, filtered ? shown : undefined) +
       dayMeta(has) +
-      pdfCard(date) +
+      '<div class="dayhead__aside">' +
+        '<p class="daynote">' + esc(dayNote(has)) + "</p>" +
+        pdfCard(date) +
+      "</div>" +
     "</div>";
 
   if (!secs.length) {
