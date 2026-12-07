@@ -107,6 +107,19 @@ khởi động được (máy thiếu `libpango`), hệ thống **tự chuyển 
   (VN-Index, HOSE…) không bị dịch.
 * Giao diện responsive: khối tải PDF chuyển thành một cột trên điện thoại.
 
+### Thiết kế (bản 12/2026)
+
+* Phong cách **biên tập (editorial)**: nền giấy ấm, chữ serif cho tiêu đề & tóm tắt, chữ sans cho
+  nhãn/điều hướng, nhấn vàng đồng — đồng bộ với bìa PDF.
+* Không tải tài nguyên ngoài (không webfont, không CDN): trang tự chứa trong một tệp
+  `docs/index.html`, chạy được cả khi offline và tải nhanh.
+* Thanh bên (lịch sử bản tin) dính theo cuộn trang, tự đo chiều cao header bằng biến CSS `--hdr`
+  nên không bị che khi header xuống nhiều dòng trên màn hình hẹp.
+* Có **dark mode** theo `prefers-color-scheme`, tôn trọng `prefers-reduced-motion`,
+  focus ring rõ ràng cho bàn phím, contrast chữ ≥ 4.5:1.
+* Bảng tải PDF thu gọn thành lưới 3 thẻ → 1 cột trên điện thoại; phần tử bị vô hiệu hoá dùng
+  `aria-disabled="true"` và không còn là liên kết.
+
 ---
 
 ## 4. Chạy trên máy cá nhân

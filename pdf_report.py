@@ -91,6 +91,11 @@ MAU = {
     "mediastack": "#4c1d95",
 }
 
+# Nhãn dùng trong bố cục PDF nhưng không thuộc phần "chữ của báo cáo".
+NHAN = {
+    "ban_tin_moi": {"vi": "Bản tin thị trường", "en": "Market briefing"},
+}
+
 CHU = {
     "vi": {
         "tieu_de": "BÁO CÁO PHÂN TÍCH TIN TỨC THỊ TRƯỜNG",
@@ -103,6 +108,7 @@ CHU = {
         "cot_tom_tat": "Tóm tắt Insight",
         "cot_nguon": "Nguồn",
         "tom_tat_tong_quan": "TÓM TẮT ĐIỀU HÀNH",
+        "cot_chuyen_muc": "Chuyên mục",
         "tong_quan_mo_1": "Bản tin này tổng hợp 1 tin từ {s} nguồn, chia thành {k} chuyên mục.",
         "tong_quan_mo": "Bản tin này tổng hợp {n} tin từ {s} nguồn, chia thành {k} chuyên mục.",
         "tong_quan_dong": "Chuyên mục chính: {m}.",
@@ -143,6 +149,7 @@ CHU = {
         "cot_tom_tat": "AI summary",
         "cot_nguon": "Source",
         "tom_tat_tong_quan": "EXECUTIVE SUMMARY",
+        "cot_chuyen_muc": "Sections",
         "tong_quan_mo_1": "This briefing covers 1 item from {s} sources across {k} sections.",
         "tong_quan_mo": "This briefing covers {n} items from {s} sources across {k} sections.",
         "tong_quan_dong": "Main sections: {m}.",
@@ -346,85 +353,195 @@ def du_lieu_bao_cao(goi, ngon_ngu):
 _CSS_CO_CHUNG = """
   @page {
     size: A4;
-    margin: 20mm 14mm 20mm 14mm;
-    @top-center {
-      content: string(ten-bao-cao);
-      font-family: 'Times New Roman', 'Liberation Serif', 'DejaVu Serif', serif;
-      font-size: 7.5pt; color: #94a3b8; letter-spacing: 0.6px;
+    margin: 22mm 16mm 20mm 16mm;
+    @top-left {
+      content: "%(header)s";
+      font-family: 'Georgia', 'Times New Roman', 'Liberation Serif', 'DejaVu Serif', serif;
+      font-size: 7pt; color: #8a8272; letter-spacing: 1.1px; text-transform: uppercase;
+      vertical-align: bottom; padding-bottom: 2mm;
+    }
+    @top-right {
+      content: "%(ban)s";
+      font-family: 'Georgia', 'Times New Roman', 'Liberation Serif', serif;
+      font-size: 7pt; color: #a8761f; letter-spacing: 1.1px; text-transform: uppercase;
+      vertical-align: bottom; padding-bottom: 2mm;
     }
     @bottom-left {
       content: "%(footer)s";
-      font-family: 'Times New Roman', 'Liberation Serif', 'DejaVu Serif', serif;
-      font-size: 7.5pt; color: #94a3b8;
+      font-family: 'Georgia', 'Times New Roman', 'Liberation Serif', serif;
+      font-size: 7pt; color: #8a8272; letter-spacing: .3px;
     }
     @bottom-right {
       content: "%(trang)s " counter(page) " / " counter(pages);
-      font-family: 'Times New Roman', 'Liberation Serif', 'DejaVu Serif', serif;
-      font-size: 7.5pt; color: #64748b;
+      font-family: 'Georgia', 'Times New Roman', 'Liberation Serif', serif;
+      font-size: 7.5pt; color: #0d2440; font-weight: bold;
     }
   }
-  @page :first { @top-center { content: ""; } }
+  @page :first {
+    @top-left { content: ""; } @top-right { content: ""; }
+    @bottom-left { content: ""; } @bottom-right { content: ""; }
+  }
+  /* Trang bìa: trang riêng, không lề để nền navy tràn hết trang */
+  @page cover {
+    margin: 0; background-color: #0d2440;
+    @top-left { content: ""; } @top-right { content: ""; }
+    @bottom-left { content: ""; } @bottom-right { content: ""; }
+  }
   * { box-sizing: border-box; }
   body {
-    font-family: 'Times New Roman', 'Liberation Serif', 'DejaVu Serif', Symbola, serif;
-    font-size: 9.6pt; color: #1e293b; line-height: 1.42; margin: 0;
+    font-family: 'Georgia', 'Times New Roman', 'Liberation Serif', 'DejaVu Serif', Symbola, serif;
+    font-size: 9.5pt; color: #1a2331; line-height: 1.5; margin: 0;
     string-set: ten-bao-cao "%(header)s";
   }
-  a { color: #1d4ed8; text-decoration: none; }
+  a { color: #1450c8; text-decoration: none; }
+
   /* ---------- Bìa ---------- */
-  .cover { page-break-after: always; padding-top: 26mm; }
-  .cover .kicker { font-size: 9pt; letter-spacing: 2.6px; color: #64748b; text-transform: uppercase; }
-  .cover h1 { font-size: 27pt; line-height: 1.18; margin: 7mm 0 4mm; color: #0f172a; letter-spacing: .4px; }
-  .cover .rule { height: 4px; background: %(accent)s; width: 46mm; margin: 0 0 5mm; }
-  .cover .sub { font-size: 12pt; color: #334155; font-style: italic; margin-bottom: 10mm; }
-  .cover .stamp { font-size: 11pt; font-weight: bold; color: %(accent)s; letter-spacing: 1px; }
-  .cover .dateline { font-size: 11pt; color: #475569; margin-top: 2mm; }
-  .cover .facts { margin-top: 12mm; border-top: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; padding: 4mm 0; }
-  .cover .facts table { width: 100%%; border-collapse: collapse; }
-  .cover .facts td { border: 0 !important; padding: 1.6mm 0 !important; font-size: 9.6pt; vertical-align: top; }
-  .cover .facts td.k { color: #64748b; width: 42mm; }
-  .cover .facts td.v { font-weight: bold; color: #0f172a; }
-  .cover .toc { margin-top: 9mm; }
-  .cover .toc h2 { font-size: 10pt; letter-spacing: 1.4px; color: #64748b; text-transform: uppercase;
-                   margin: 0 0 2mm; border: 0; background: none; padding: 0; }
-  .cover .toc ol { margin: 0; padding-left: 5mm; }
-  .cover .toc li { font-size: 9.6pt; margin-bottom: 1.2mm; color: #1e293b; }
-  /* ---------- Nội dung ---------- */
-  .part { text-align: center; font-size: 14pt; font-weight: bold; margin: 0 0 6mm;
-          padding-bottom: 2mm; border-bottom: 2px dashed %(accent)s; color: %(accent)s;
-          page-break-before: always; }
+  .cover {
+    page: cover; page-break-after: always; position: relative;
+    width: 210mm; height: 296mm; padding: 32mm 20mm 16mm 20mm;      /* 296 < 297: chừa 1mm tránh tràn trang */
+    background-color: #0d2440;
+    background-image: linear-gradient(160deg, #0d2440 0%%, #143a63 58%%, #0b1c33 100%%);
+    color: #f6f3ea;
+  }
+  .cover .brandbar, .cover .kicker, .cover h1, .cover .rule, .cover .sub,
+  .cover .stamp, .cover .dateline, .cover .stats { margin-left: 0; margin-right: 0; }
+  .cover .kicker {
+    font-size: 7.6pt; letter-spacing: 3.4px; text-transform: uppercase;
+    color: #e8b64c; border-bottom: 1px solid rgba(232,182,76,.45);
+    padding-bottom: 3mm; margin-bottom: 9mm;
+  }
+  .cover h1 {
+    font-size: 30pt; line-height: 1.1; margin: 0 0 5mm; color: #ffffff;
+    letter-spacing: -.2px; font-weight: normal;
+  }
+  .cover .rule { height: 3px; width: 40mm; background: #e8b64c; margin: 0 0 6mm; }
+  .cover .sub {
+    font-size: 11pt; color: #cfd8e6; font-style: italic; margin-bottom: 16mm; line-height: 1.55;
+  }
+  .cover .stamp {
+    font-size: 12pt; font-weight: bold; color: #e8b64c; letter-spacing: 1.6px;
+    text-transform: uppercase; display: block;
+  }
+  .cover .dateline { font-size: 9.5pt; color: #cfd8e6; margin-top: 2mm; letter-spacing: .3px; }
+  .cover .brandbar {
+    display: block; margin-bottom: 12mm; padding-bottom: 3.5mm;
+    border-bottom: 1px solid rgba(232,182,76,.35);
+  }
+  .cover .brandbar .mark {
+    display: inline-block; width: 8mm; height: 8mm; line-height: 8mm; text-align: center;
+    border: 1px solid #e8b64c; border-radius: 2mm; color: #e8b64c;
+    font-size: 8pt; font-weight: bold; letter-spacing: .3px; margin-right: 3mm;
+  }
+  .cover .brandbar .bname {
+    font-size: 9pt; font-weight: bold; letter-spacing: 3.2px; color: #ffffff;
+  }
+  .cover .brandbar .bed {
+    float: right; font-size: 7pt; letter-spacing: 2.4px; color: #a9b6c9; padding-top: 1.6mm;
+    text-transform: uppercase;
+  }
+  .cover .stats { margin-top: 13mm; display: block; }
+  .cover .stats .cell {
+    display: inline-block; width: 32.4%%; vertical-align: top;
+    border-left: 2px solid rgba(232,182,76,.55); padding: 0 0 0 4mm;
+  }
+  .cover .stats .lb {
+    display: block; font-size: 6.6pt; letter-spacing: 1.6px; color: #a9b6c9;
+    text-transform: uppercase; margin-bottom: 1.4mm;
+  }
+  .cover .stats .nb {
+    display: block; font-size: 21pt; font-weight: bold; color: #ffffff; line-height: 1;
+  }
+  .cover .stats .nb2 {
+    display: block; font-size: 12.5pt; font-weight: bold; color: #ffffff; line-height: 1.15;
+  }
+  .cover .stats .un {
+    display: block; font-size: 7pt; color: #9fb0c6; margin-top: 1.2mm; line-height: 1.35;
+  }
+
+  .cover .cfoot {
+    position: absolute; bottom: 14mm; left: 20mm; right: 20mm;
+    border-top: 1px solid rgba(255,255,255,.18); padding-top: 3mm;
+    font-size: 7pt; letter-spacing: 1.4px; color: #8fa3bd; text-transform: uppercase;
+  }
+  .cover .cfoot span:last-child { float: right; color: #e8b64c; }
+  .cover { position: relative; }
+
+  /* ---------- Mở đầu phần ---------- */
+  .part {
+    text-align: left; font-size: 17pt; font-weight: normal; margin: 0 0 7mm;
+    padding: 0 0 3mm 5mm; border-bottom: 1px solid #d9d2c4; border-left: 4px solid %(accent)s;
+    color: %(accent)s; letter-spacing: .2px; page-break-before: always;
+    font-family: 'Georgia', 'Times New Roman', serif;
+  }
   .part.first { page-break-before: auto; }
-  h2.sec { color: #fff; padding: 2mm 4mm; border-radius: 3px; margin: 7mm 0 1mm;
-           font-size: 10.5pt; font-weight: bold; letter-spacing: .5px; page-break-after: avoid; }
-  .count { float: right; font-weight: normal; font-size: 8.5pt; opacity: .85; }
+
+  /* ---------- Tiêu đề chuyên mục ---------- */
+  h2.sec {
+    color: %(accent)s; padding: 0 0 1.6mm 0; margin: 8mm 0 2.6mm;
+    font-size: 12pt; font-weight: bold; letter-spacing: .2px;
+    border-bottom: 2px solid %(accent)s; page-break-after: avoid; background: none !important;
+  }
+  .count {
+    float: right; font-weight: normal; font-size: 7.6pt; color: #8a8272;
+    letter-spacing: 1.2px; text-transform: uppercase; padding-top: 1.4mm;
+  }
+
+  /* ---------- Bảng tin ---------- */
   table.items { width: 100%%; border-collapse: collapse; margin-top: 1mm; }
   table.items thead { display: table-header-group; }
-  table.items th { background: #f1f5f9; padding: 2mm 2.5mm; text-align: center; font-size: 8.6pt;
-                   color: #0f172a; border-bottom: 1px solid #94a3b8; }
-  table.items td { padding: 2.2mm 2.5mm; vertical-align: top; border-bottom: 1px solid #cbd5e1;
-                   font-size: 9.4pt; text-align: justify; overflow-wrap: break-word; word-wrap: break-word; }
+  table.items th {
+    background: #f4f2ec; padding: 2mm 2.4mm; text-align: left; font-size: 7.2pt;
+    color: #6b6355; border-bottom: 1px solid #d9d2c4;
+    letter-spacing: 1.1px; text-transform: uppercase; font-weight: bold;
+  }
+  table.items td {
+    padding: 2.8mm 2.4mm; vertical-align: top; border-bottom: 1px solid #e4e0d6;
+    font-size: 9.2pt; text-align: justify; overflow-wrap: break-word; word-wrap: break-word;
+  }
   table.items tr { page-break-inside: avoid; }
-  td.c-time { width: 14%%; text-align: center; font-weight: bold; font-size: 8.6pt; color: #334155; }
-  td.c-title { width: 36%%; font-weight: bold; }
-  td.c-title a { color: inherit; }
-  td.c-summary { width: 50%%; }
+  td.c-time { width: 14%%; text-align: left; font-weight: bold; font-size: 8pt; color: #0d2440;
+              font-variant-numeric: tabular-nums; }
+  td.c-title { width: 36%%; font-weight: bold; color: #0d2440; }
+  td.c-title a { color: #0d2440; }
+  td.c-summary { width: 50%%; color: #26313f; }
   td.c-source { width: 16%%; font-style: italic; font-size: 8.6pt; }
-  .tag { display: inline-block; font-size: 7.6pt; font-weight: bold; padding: 0.4mm 1.6mm;
-         border-radius: 2px; background: #e0e7ff; color: #3730a3; margin-bottom: 1mm; }
-  .none { color: #94a3b8; font-style: italic; }
+  .tag {
+    display: inline-block; font-size: 6.6pt; font-weight: bold; padding: 0.5mm 1.4mm;
+    border-radius: 1px; background: #fbf1d8; color: #8a5f14; margin-bottom: 1.2mm;
+    letter-spacing: .8px; text-transform: uppercase;
+  }
+  .none { color: #9a9384; font-style: italic; }
+
   /* ---------- Phụ lục ---------- */
   ol.refs { padding-left: 6mm; margin-top: 2mm; }
-  ol.refs li { font-size: 8.6pt; margin-bottom: 1.8mm; page-break-inside: avoid; overflow-wrap: break-word; }
-  ol.refs li .u { color: #1d4ed8; font-size: 7.8pt; word-break: break-all; }
-  ol.refs li .m { color: #64748b; font-size: 7.8pt; }
+  ol.refs li { font-size: 8.2pt; margin-bottom: 2mm; page-break-inside: avoid; overflow-wrap: break-word; }
+  ol.refs li .u { color: #1450c8; font-size: 7.4pt; word-break: break-all; }
+  ol.refs li .m { color: #8a8272; font-size: 7.6pt; }
   .meta-table { width: 100%%; border-collapse: collapse; margin-top: 2mm; }
-  .meta-table td { border: 1px solid #cbd5e1; padding: 1.8mm 3mm; font-size: 9pt; vertical-align: top; }
-  .meta-table td.k { width: 46mm; background: #f8fafc; color: #475569; font-weight: bold; }
-  .note { font-size: 8.4pt; color: #64748b; font-style: italic; margin-top: 2mm; }
-  .exec { border-left: 4px solid %(accent)s; padding: 2mm 0 2mm 4mm; margin-top: 2mm; }
-  .exec p { margin: 0 0 1.6mm; }
+  .meta-table td { border: 1px solid #e4e0d6; padding: 2mm 3mm; font-size: 8.8pt; vertical-align: top; }
+  .meta-table td.k {
+    width: 46mm; background: #f8f6f1; color: #6b6355; font-weight: bold;
+    font-size: 7.6pt; letter-spacing: .6px; text-transform: uppercase;
+  }
+  .note { font-size: 8pt; color: #8a8272; font-style: italic; margin-top: 2.4mm; }
+  .exec {
+    border: 1px solid #e4e0d6; border-top: 3px solid %(accent)s;
+    background: #faf8f3; padding: 5mm 6mm 5.5mm; margin: 1mm 0 6mm;
+  }
+  .exec .exec-h {
+    margin: 0 0 3mm; padding: 0; border: 0; background: none !important;
+    font-size: 10.5pt; font-weight: bold; letter-spacing: 2.2px; color: %(accent)s;
+    text-transform: uppercase;
+  }
+  .exec p { margin: 0 0 2mm; font-size: 9.4pt; line-height: 1.55; }
+  .exec p.lead { font-size: 10.6pt; line-height: 1.5; color: #0d2440; font-style: italic; }
+  .exec p.lbl {
+    margin: 4mm 0 1.6mm; font-size: 7.4pt; font-weight: bold; letter-spacing: 1.6px;
+    text-transform: uppercase; color: #8a8272; border-top: 1px solid #e4e0d6; padding-top: 3mm;
+  }
   .exec ul { margin: 0; padding-left: 5mm; }
-  .exec li { font-size: 9.2pt; margin-bottom: 1.2mm; }
+  .exec li { font-size: 9pt; margin-bottom: 1.4mm; text-align: justify; }
+  .exec li .m { color: #8a8272; font-size: 8pt; }
 """
 
 
@@ -440,9 +557,12 @@ def _css(ngon_ngu):
         "footer": _css_chuoi(c["footer"]),
         "trang": _css_chuoi(c["trang"]),
         "header": _css_chuoi(c["tieu_de"]),
+        "ban": _css_chuoi(NHAN["ban_tin_moi"][ngon_ngu]),
         "accent": accent,
     }) + "</style>"
 
+
+_RE_NGAY_GIO = re.compile(r"^\s*(\d{2}/\d{2}/\d{4})\s+(\d{1,2}:\d{2})\s*$")
 
 _RE_GIO_TAO = re.compile(r"^\s*(\d{1,2}:\d{2})\s*(?:ngày|on)?\s*(\d{2})/(\d{2})/(\d{4})\s*$", re.IGNORECASE)
 
@@ -461,41 +581,43 @@ def gio_hien_thi(gio_tao, ngon_ngu):
 
 def _khoi_bia(bao_cao, ngon_ngu):
     c = CHU[ngon_ngu]
-    acc = {"vi": "#1e3a8a", "en": "#0f766e"}[ngon_ngu]
     st = bao_cao["stats"]
     phien = c["phien"].get(bao_cao["edition"], "")
-    ngay = bao_cao["date"]
-    ngay_hien_thi = _ngay_hien_thi(ngay, ngon_ngu)
+    ngay_hien_thi = _ngay_hien_thi(bao_cao["date"], ngon_ngu)
+    gio_tao = gio_hien_thi(bao_cao["generated_at"], ngon_ngu)
+    so_muc = len(bao_cao["sections"])
+    so_tin = st["included"]
+    nhan_tom_tat = "TÓM TẮT NHANH" if ngon_ngu == "vi" else "AT A GLANCE"
+    nhan_ngon_ngu = "NGÔN NGỮ" if ngon_ngu == "vi" else "LANGUAGE"
+    nhan_phien = "PHIÊN BẢN" if ngon_ngu == "vi" else "EDITION"
 
-    dong = [
-        ("tt_ngay", ngay_hien_thi),
-        ("tt_ban", phien.lower() if ngon_ngu == "vi" else phien.title()),
-        ("tt_tao_luc", gio_hien_thi(bao_cao["generated_at"], ngon_ngu)),
-        ("tt_ngon_ngu", c["ngon_ngu_ten"]),
-        ("tt_tong_tin", str(st["included"])),
-    ]
-    if st["skipped"]:
-        dong.append(("tt_bo_qua", str(st["skipped"])))
-    dong.append(("tt_mui_gio", "Asia/Ho_Chi_Minh (GMT+7)"))
-    dong.append(("tt_nguon", c["nguon_du_lieu"]))
-
-    facts = "".join(
-        f"<tr><td class='k'>{_esc(c[k])}</td><td class='v'>{_esc(v)}</td></tr>" for k, v in dong
+    o = (
+        f"<div class='cell'><span class='lb'>{nhan_tom_tat}</span>"
+        f"<span class='nb'>{so_tin}</span>"
+        f"<span class='un'>{_esc(c['tt_tong_tin']).lower()}</span></div>"
+        f"<div class='cell'><span class='lb'>{_esc(c['cot_chuyen_muc'])}</span>"
+        f"<span class='nb'>{so_muc}</span>"
+        f"<span class='un'>{'mục' if ngon_ngu == 'vi' else 'sections'}</span></div>"
+        f"<div class='cell'><span class='lb'>{nhan_ngon_ngu}</span>"
+        f"<span class='nb2'>{_esc(c['ngon_ngu_ten'])}</span>"
+        f"<span class='un'>{_esc(c['nguon_du_lieu'])}</span></div>"
     )
-    toc = "".join(f"<li>{_esc(_s(m['title']))}"
-                  f" — {_esc(_dem_tin(len(m['items']), ngon_ngu))}</li>" for m in bao_cao["sections"])
-    return f"""
-<div class="cover">
-  <div class="kicker">{'BÁO CÁO TỰ ĐỘNG' if ngon_ngu == 'vi' else 'AUTOMATED NEWS BRIEFING'}</div>
-  <h1>{c['tieu_de']}</h1>
-  <div class="rule"></div>
-  <div class="sub">{c['phu_de']}</div>
-  <div class="stamp">{c['ban_tin']} {phien} · {_esc(ngay_hien_thi)}</div>
-  <div class="dateline">{c['gio_tao']} {_esc(gio_hien_thi(bao_cao['generated_at'], ngon_ngu))} (GMT+7)</div>
-  <div class="facts"><table>{facts}</table></div>
-  {f'<div class="toc"><h2>{"MỤC LỤC" if ngon_ngu == "vi" else "CONTENTS"}</h2><ol>{toc}</ol></div>' if toc else ''}
-</div>
-"""
+    return (
+        '<div class="cover">'
+        '<div class="brandbar"><span class="mark">DN</span>'
+        '<span class="bname">DAILY NEWS</span>'
+        f'<span class="bed">{_esc(c["ban_tin"])}</span></div>'
+        f"<div class='kicker'>{'BÁO CÁO TỰ ĐỘNG' if ngon_ngu == 'vi' else 'AUTOMATED NEWS BRIEFING'}</div>"
+        f"<h1>{c['tieu_de']}</h1>"
+        '<div class="rule"></div>'
+        f"<div class='sub'>{c['phu_de']}</div>"
+        f"<div class='stamp'>{nhan_phien} · {_esc(phien)}</div>"
+        f"<div class='dateline'>{_esc(ngay_hien_thi)} &nbsp;·&nbsp; {_esc(gio_tao)} (GMT+7)</div>"
+        f"<div class='stats'>{o}</div>"
+        f"<div class='cfoot'><span>Daily News · FTU-kudo</span>"
+        f"<span>{'TIẾNG VIỆT' if ngon_ngu == 'vi' else 'ENGLISH'} · GMT+7</span></div>"
+        "</div>"
+    )
 
 
 def _dem_tin(n, ngon_ngu):
@@ -549,9 +671,9 @@ def _khoi_tom_tat(bao_cao, ngon_ngu, gioi_han=8):
         if len(ds) >= gioi_han:
             break
     return (
-        f"<h2 class='sec' style='background:#334155'>{c['tom_tat_tong_quan']}</h2>"
-        f"<div class='exec'><p>{_esc(dong[0])}</p><p>{_esc(dong[1])}</p>"
-        f"<p><b>{c['tong_quan_tin_noi_bat']}</b></p><ul>{''.join(ds)}</ul></div>"
+        f"<div class='exec'><h2 class='exec-h'>{c['tom_tat_tong_quan']}</h2>"
+        f"<p class='lead'>{_esc(dong[0])}</p><p>{_esc(dong[1])}</p>"
+        f"<p class='lbl'>{c['tong_quan_tin_noi_bat']}</p><ul>{''.join(ds)}</ul></div>"
     )
 
 
@@ -576,7 +698,7 @@ def _khoi_muc(muc, ngon_ngu):
             "</tr>"
         )
     return (
-        f"<h2 class='sec' style='background:{mau}'>{tieu_de}"
+        f"<h2 class='sec' style='border-bottom-color:{mau}'>{tieu_de}"
         f"<span class='count'>{_esc(_dem_tin(len(muc['items']), ngon_ngu))}</span></h2>"
         "<table class='items'><thead><tr>"
         f"<th style='width:14%'>{_esc(c['cot_thoi_gian'])}</th>"
@@ -602,7 +724,7 @@ def _khoi_tham_khao(bao_cao, ngon_ngu):
     if not dong:
         return ""
     return (
-        f"<h2 class='sec' style='background:#0f172a; page-break-before:always'>{c['tham_khao']}</h2>"
+        f"<h2 class='sec' style='border-bottom-color:#0d2440; page-break-before:always'>{c['tham_khao']}</h2>"
         f"<p class='note'>{c['tham_khao_ghichu']} ({n})</p><ol class='refs'>{''.join(dong)}</ol>"
     )
 
@@ -623,7 +745,7 @@ def _khoi_thong_tin(bao_cao, ngon_ngu, ten_file=""):
     ]
     than = "".join(f"<tr><td class='k'>{_esc(c[k])}</td><td>{_esc(v)}</td></tr>" for k, v in dong)
     return (
-        f"<h2 class='sec' style='background:#475569; page-break-before:always'>{c['thong_tin_tao']}</h2>"
+        f"<h2 class='sec' style='border-bottom-color:#5b6779; page-break-before:always'>{c['thong_tin_tao']}</h2>"
         f"<table class='meta-table'>{than}</table>"
         f"<p class='note'>{c['canh_bao_ai']}</p>"
     )
@@ -718,31 +840,61 @@ def _font_reportlab():
 
 
 def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file=""):
-    """Dựng PDF một ngôn ngữ bằng ReportLab từ CÙNG cấu trúc dữ liệu của WeasyPrint."""
+    """Dựng PDF một ngôn ngữ bằng ReportLab từ CÙNG cấu trúc dữ liệu của WeasyPrint.
+
+    Bố cục bám theo bản WeasyPrint: bìa navy toàn trang, tóm tắt điều hành nổi bật,
+    tiêu đề chuyên mục dạng gạch chân màu, bảng tin kẻ mảnh kiểu tạp chí.
+    """
     from reportlab.lib import colors
     from reportlab.lib.enums import TA_JUSTIFY
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import mm
     from reportlab.platypus import (
-        BaseDocTemplate, Frame, PageBreak, PageTemplate, Paragraph, Spacer, Table, TableStyle,
+        BaseDocTemplate, Frame, KeepTogether, PageBreak, PageTemplate, Paragraph, Spacer, Table,
+        TableStyle,
     )
 
     c = CHU[ngon_ngu]
     font, font_bold = _font_reportlab()
-    acc = {"vi": colors.HexColor("#1e3a8a"), "en": colors.HexColor("#0f766e")}[ngon_ngu]
 
-    st_td = ParagraphStyle("tieude", fontName=font_bold, fontSize=25, leading=29, textColor=colors.HexColor("#0f172a"))
-    st_phu = ParagraphStyle("phude", fontName=font, fontSize=11.5, leading=15, textColor=colors.HexColor("#334155"))
-    st_stamp = ParagraphStyle("stamp", fontName=font_bold, fontSize=10.5, leading=14, textColor=acc)
-    st_mo = ParagraphStyle("mo", fontName=font, fontSize=9.5, leading=13, textColor=colors.HexColor("#475569"))
-    st_h1 = ParagraphStyle("h1", fontName=font_bold, fontSize=13.5, leading=17, textColor=acc)
-    st_sec = ParagraphStyle("sec", fontName=font_bold, fontSize=10, leading=14, textColor=colors.white)
-    st_o = ParagraphStyle("o", fontName=font, fontSize=9, leading=12, textColor=colors.HexColor("#1e293b"))
+    # ---- Bảng màu (đồng bộ với CSS của bản HTML và với website) ----
+    NAVY = colors.HexColor("#0d2440")
+    NAVY2 = colors.HexColor("#143a63")
+    GOLD = colors.HexColor("#e8b64c")
+    GOLD_D = colors.HexColor("#a9761f")
+    INK = colors.HexColor("#1a2331")
+    BODY = colors.HexColor("#26313f")
+    MUTED = colors.HexColor("#8a8272")
+    TINT = colors.HexColor("#faf8f3")
+    RULE = colors.HexColor("#e4e0d6")
+    acc = colors.HexColor({"vi": "#1e3a8a", "en": "#0f766e"}[ngon_ngu])
+
+    st_td = ParagraphStyle("tieude", fontName=font_bold, fontSize=29, leading=33, textColor=colors.white)
+    st_phu = ParagraphStyle("phude", fontName=font, fontSize=11, leading=15.5, textColor=colors.HexColor("#cfd8e6"))
+    st_stamp = ParagraphStyle("stamp", fontName=font_bold, fontSize=11.5, leading=15,
+                              textColor=GOLD, tracking=1.2)
+    st_mo = ParagraphStyle("mo", fontName=font, fontSize=9.5, leading=13,
+                           textColor=colors.HexColor("#cfd8e6"))
+    st_kick = ParagraphStyle("kick", fontName=font_bold, fontSize=7.6, leading=10,
+                             textColor=GOLD, tracking=2.2)
+    st_h1 = ParagraphStyle("h1", fontName=font_bold, fontSize=13, leading=17, textColor=acc)
+    st_part = ParagraphStyle("part", fontName=font_bold, fontSize=17, leading=21, textColor=acc,
+                             spaceAfter=2 * mm)
+    st_sec = ParagraphStyle("sec", fontName=font_bold, fontSize=11, leading=14, textColor=acc)
+    st_o = ParagraphStyle("o", fontName=font, fontSize=8.8, leading=12.2, textColor=BODY)
     st_o_j = ParagraphStyle("oj", parent=st_o, alignment=TA_JUSTIFY)
-    st_o_b = ParagraphStyle("ob", parent=st_o, fontName=font_bold)
-    st_small = ParagraphStyle("small", fontName=font, fontSize=7.8, leading=10, textColor=colors.HexColor("#64748b"))
-    st_tag = ParagraphStyle("tag", fontName=font_bold, fontSize=7.4, leading=9, textColor=colors.HexColor("#3730a3"))
+    st_o_b = ParagraphStyle("ob", parent=st_o, fontName=font_bold, textColor=NAVY)
+    st_lead = ParagraphStyle("lead", fontName=font, fontSize=10.4, leading=14.6, textColor=NAVY)
+    st_th = ParagraphStyle("th", fontName=font_bold, fontSize=6.9, leading=9, textColor=MUTED,
+                           tracking=1.0)
+    st_small = ParagraphStyle("small", fontName=font, fontSize=7.6, leading=10, textColor=MUTED)
+    st_tag = ParagraphStyle("tag", fontName=font_bold, fontSize=6.6, leading=8.4, textColor=GOLD_D,
+                            tracking=0.6)
+    st_lbl = ParagraphStyle("lbl", fontName=font_bold, fontSize=7.2, leading=9.5, textColor=MUTED,
+                            tracking=1.2)
+    st_toc = ParagraphStyle("toc", fontName=font, fontSize=8.8, leading=13,
+                            textColor=colors.HexColor("#e6ecf5"))
 
     def p(txt, st=None):
         return Paragraph(_esc(txt), st or st_o)
@@ -752,132 +904,284 @@ def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file=""):
         st = st or st_o_b
         tieu_de = _esc(it["title"])
         if it["link"]:
-            tieu_de = "<link href='" + _esc_attr(it["link"]) + "'>" + tieu_de + "</link>"
+            tieu_de = "<link href='" + _esc_attr(it["link"]) + "' color='#0d2440'>" + tieu_de + "</link>"
         return Paragraph(tieu_de, st)
 
-    def bang(dong, do_rong, co_tieu_de=True):
-        t = Table(dong, colWidths=do_rong, repeatRows=1 if co_tieu_de else 0)
+    def duong_ke(mau=RULE, day=0.6, tren=0, duoi=0, rong="100%"):
+        from reportlab.platypus import HRFlowable
+        return HRFlowable(width=rong, thickness=day, color=mau,
+                          spaceBefore=tren, spaceAfter=duoi, lineCap="butt")
+
+    def o_so(nhan, gia_tri, don_vi):
+        """Một ô số liệu trên bìa (viền trái vàng như bản HTML)."""
+        chu = str(gia_tri)
+        co = 20 if chu.isdigit() else 13.5
+        t = Table([[Paragraph(_esc(nhan), ParagraphStyle("lb", fontName=font_bold, fontSize=6.4,
+                                                         leading=8.6, textColor=colors.HexColor("#a9b6c9"),
+                                                         tracking=1.3))],
+                   [Paragraph(_esc(chu), ParagraphStyle("nb", fontName=font_bold, fontSize=co,
+                                                        leading=co + 2, textColor=colors.white))],
+                   [Paragraph(_esc(don_vi), ParagraphStyle("un", fontName=font, fontSize=6.8,
+                                                           leading=8.8, textColor=colors.HexColor("#9fb0c6")))]],
+                  colWidths=[56 * mm])
+        t.hAlign = "LEFT"
         t.setStyle(TableStyle([
-            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
+            ("LINEBEFORE", (0, 0), (0, -1), 1.6, GOLD),
+            ("LEFTPADDING", (0, 0), (-1, -1), 4),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+            ("TOPPADDING", (0, 0), (-1, -1), 0),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 0.6),
             ("VALIGN", (0, 0), (-1, -1), "TOP"),
-            ("LEFTPADDING", (0, 0), (-1, -1), 3),
-            ("RIGHTPADDING", (0, 0), (-1, -1), 3),
-            ("TOPPADDING", (0, 0), (-1, -1), 3),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
         ]))
         return t
 
+    def bang_tin(dong):
+        t = Table(dong, colWidths=[doc.width * 0.14, doc.width * 0.37, doc.width * 0.49], repeatRows=1)
+        t.setStyle(TableStyle([
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 3),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 3),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ("BACKGROUND", (0, 0), (-1, 0), TINT),
+            ("LINEBELOW", (0, 0), (-1, 0), 0.8, colors.HexColor("#d9d2c4")),
+            ("LINEBELOW", (0, 1), (-1, -1), 0.4, RULE),
+        ]))
+        return t
+
+    def ve_bia(canvas, doc):
+        """Vẽ nền navy (gradient chéo) cho trang bìa + chân bìa."""
+        canvas.saveState()
+        w, h = A4
+        canvas.setFillColor(NAVY)
+        canvas.rect(0, 0, w, h, stroke=0, fill=1)
+        try:
+            canvas.linearGradient(0, h, w, 0, (NAVY2, NAVY, colors.HexColor("#091a30")),
+                                  positions=(0, 0.55, 1), extend=True)
+            canvas.rect(0, 0, w, h, stroke=0, fill=1)
+        except Exception:      # bản ReportLab cũ không có gradient: giữ nền đặc
+            pass
+        # khung vàng mảnh ở góc trên phải
+        canvas.setStrokeColor(GOLD)
+        canvas.setLineWidth(2)
+        canvas.line(w - 46 * mm, h - 16 * mm, w - 16 * mm, h - 16 * mm)
+        # chân bìa
+        canvas.setStrokeColor(colors.HexColor("#2a4260"))
+        canvas.setLineWidth(0.6)
+        canvas.line(16 * mm, 18 * mm, w - 16 * mm, 18 * mm)
+        canvas.setFont(font, 7)
+        canvas.setFillColor(colors.HexColor("#8fa3bd"))
+        canvas.drawString(16 * mm, 13.5 * mm, "Daily News · FTU-kudo")
+        canvas.setFillColor(GOLD)
+        canvas.drawRightString(w - 16 * mm, 13.5 * mm,
+                               ("TIẾNG VIỆT · GMT+7" if ngon_ngu == "vi" else "ENGLISH · GMT+7"))
+        canvas.restoreState()
+
     def ve_trang(canvas, doc):
         if doc.page == 1:
+            ve_bia(canvas, doc)
             return
         canvas.saveState()
-        canvas.setFont(font, 7.5)
-        canvas.setFillColor(colors.HexColor("#94a3b8"))
-        canvas.drawCentredString(A4[0] / 2, A4[1] - 11 * mm, c["tieu_de"])
-        canvas.drawString(14 * mm, 10 * mm, c["footer"])
-        canvas.drawRightString(A4[0] - 14 * mm, 10 * mm, f"{c['trang']} {doc.page}")
+        w, h = A4
+        # đầu trang
+        canvas.setFont(font, 7)
+        canvas.setFillColor(MUTED)
+        canvas.drawString(16 * mm, h - 13 * mm, c["tieu_de"])
+        canvas.setFillColor(GOLD_D)
+        canvas.drawRightString(w - 16 * mm, h - 13 * mm, NHAN["ban_tin_moi"][ngon_ngu].upper())
+        canvas.setStrokeColor(RULE)
+        canvas.setLineWidth(0.6)
+        canvas.line(16 * mm, h - 14.6 * mm, w - 16 * mm, h - 14.6 * mm)
+        # chân trang
+        canvas.setFont(font, 7)
+        canvas.setFillColor(MUTED)
+        canvas.drawString(16 * mm, 11 * mm, c["footer"])
+        canvas.setFillColor(NAVY)
+        canvas.setFont(font_bold, 7.5)
+        canvas.drawRightString(w - 16 * mm, 11 * mm, f"{c['trang']} {doc.page}")
+        canvas.setStrokeColor(RULE)
+        canvas.line(16 * mm, 14 * mm, w - 16 * mm, 14 * mm)
         canvas.restoreState()
 
     doc = BaseDocTemplate(
         duong_dan_ra, pagesize=A4,
-        leftMargin=14 * mm, rightMargin=14 * mm, topMargin=18 * mm, bottomMargin=17 * mm,
+        leftMargin=16 * mm, rightMargin=16 * mm, topMargin=22 * mm, bottomMargin=20 * mm,
         title=c["tieu_de"], author="FTU-kudo", subject=c["tieu_de"],
     )
-    khung = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="khung")
+    khung = Frame(doc.leftMargin, doc.bottomMargin, doc.width, doc.height, id="khung",
+                  leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
     doc.addPageTemplates([PageTemplate(id="trang", frames=[khung], onPage=ve_trang)])
 
     st = bao_cao["stats"]
     phien = c["phien"].get(bao_cao["edition"], "")
     ngay = _ngay_hien_thi(bao_cao["date"], ngon_ngu)
-    luong = [Spacer(1, 20 * mm), Paragraph(_esc(c["tieu_de"]), st_td),
-             Spacer(1, 3 * mm), Paragraph(_esc(c["phu_de"]), st_phu), Spacer(1, 6 * mm),
-             Paragraph(_esc(f"{c['ban_tin']} {phien} · {ngay}"), st_stamp),
-             Paragraph(_esc(f"{c['gio_tao']} {gio_hien_thi(bao_cao['generated_at'], ngon_ngu)} (GMT+7)"), st_mo),
-             Spacer(1, 8 * mm)]
-    dong_meta = [
-        (c["tt_ngay"], ngay), (c["tt_ban"], phien), (c["tt_tao_luc"], gio_hien_thi(bao_cao["generated_at"], ngon_ngu)),
-        (c["tt_ngon_ngu"], c["ngon_ngu_ten"]), (c["tt_tong_tin"], str(st["included"])),
-    ]
-    if st["skipped"]:
-        dong_meta.append((c["tt_bo_qua"], str(st["skipped"])))
-    dong_meta += [(c["tt_mui_gio"], "Asia/Ho_Chi_Minh (GMT+7)"), (c["tt_nguon"], c["nguon_du_lieu"])]
-    bang_meta = Table([[_esc(k), _esc(v)] for k, v in dong_meta], colWidths=[42 * mm, doc.width - 42 * mm], repeatRows=0)
-    bang_meta.setStyle(TableStyle([
-        ("FONTNAME", (0, 0), (-1, -1), font), ("FONTSIZE", (0, 0), (-1, -1), 8.8),
-        ("TEXTCOLOR", (0, 0), (0, -1), colors.HexColor("#64748b")),
-        ("VALIGN", (0, 0), (-1, -1), "TOP"), ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
-        ("TOPPADDING", (0, 0), (-1, -1), 2), ("LINEBELOW", (0, 0), (-1, -2), 0.3, colors.HexColor("#e2e8f0")),
+    gio = gio_hien_thi(bao_cao["generated_at"], ngon_ngu)
+    so_muc = len(bao_cao["sections"])
+
+    # ---------------- Bìa ----------------
+    luong = [Spacer(1, 4 * mm)]
+    thanh_hieu = Table([[
+        Paragraph(_esc("DN"), ParagraphStyle("mk", fontName=font_bold, fontSize=8, leading=10,
+                                             textColor=GOLD, alignment=1)),
+        Paragraph("<b>" + _esc("DAILY NEWS") + "</b>", ParagraphStyle(
+            "bn", fontName=font_bold, fontSize=9, leading=11, textColor=colors.white, tracking=2.6)),
+        Paragraph(_esc(c["ban_tin"].upper()), ParagraphStyle(
+            "be", fontName=font, fontSize=7, leading=10, textColor=colors.HexColor("#a9b6c9"),
+            alignment=2, tracking=1.8)),
+    ]], colWidths=[10 * mm, doc.width - 40 * mm, 30 * mm])
+    thanh_hieu.setStyle(TableStyle([
+        ("BOX", (0, 0), (0, 0), 0.8, GOLD),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("LEFTPADDING", (0, 0), (-1, -1), 2), ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+        ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 2),
     ]))
-    luong += [bang_meta, Spacer(1, 6 * mm)]
+    luong += [thanh_hieu, Spacer(1, 18 * mm),
+              Paragraph(_esc("BÁO CÁO TỰ ĐỘNG" if ngon_ngu == "vi" else "AUTOMATED NEWS BRIEFING"), st_kick),
+              Spacer(1, 2 * mm),
+              Table([[""]], colWidths=[40 * mm], rowHeights=[1.2 * mm], hAlign="LEFT", style=[
+                  ("BACKGROUND", (0, 0), (-1, -1), GOLD),
+                  ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                  ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)
+              ]),
+              Spacer(1, 7 * mm), Paragraph(_esc(c["tieu_de"]), st_td),
+              Spacer(1, 6 * mm), Paragraph(_esc(c["phu_de"]), st_phu), Spacer(1, 14 * mm),
+              Paragraph(_esc(f"{phien} · {ngay}"), st_stamp), Spacer(1, 1.5 * mm),
+              Paragraph(_esc(f"{gio} (GMT+7)"), st_mo), Spacer(1, 11 * mm),
+              Table([[o_so(c["tt_tong_tin"], st["included"],
+                           "tin đã đưa vào" if ngon_ngu == "vi" else "items included"),
+                      o_so(c["cot_chuyen_muc"], so_muc, "mục" if ngon_ngu == "vi" else "sections"),
+                      o_so(c["tt_ban"], phien.title() if ngon_ngu != "vi" else phien.lower().capitalize(),
+                           _esc(gio))]],
+                    colWidths=[doc.width / 3.0] * 3, hAlign="LEFT",
+                    style=[("VALIGN", (0, 0), (-1, -1), "TOP"),
+                           ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                           ("RIGHTPADDING", (0, 0), (-1, -1), 8)])]
+
+    # Mục lục nằm ở khoảng trống nửa dưới bìa
     if bao_cao["sections"]:
-        # Mục lục trên bìa (giống bản HTML)
-        luong += [Paragraph(_esc("MỤC LỤC" if ngon_ngu == "vi" else "CONTENTS"),
-                            ParagraphStyle("mucluc", fontName=font_bold, fontSize=9, leading=12,
-                                           textColor=colors.HexColor("#64748b")))]
+        luong += [Spacer(1, 14 * mm),
+                  Table([[""]], colWidths=[doc.width], rowHeights=[0.5 * mm], hAlign="LEFT", style=[
+                      ("BACKGROUND", (0, 0), (-1, -1), colors.HexColor("#2a4260")),
+                      ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                      ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)
+                  ]),
+                  Spacer(1, 5 * mm),
+                  Paragraph(_esc("MỤC LỤC" if ngon_ngu == "vi" else "CONTENTS"),
+                            ParagraphStyle("tl", fontName=font_bold, fontSize=7.4, leading=10,
+                                           textColor=GOLD, tracking=2.4))]
         for m in bao_cao["sections"]:
             luong.append(Paragraph(
-                _esc(_s(m["title"])) + " — " + _esc(_dem_tin(len(m["items"]), ngon_ngu)), st_o))
+                _esc(_s(m["title"])) + "  <font color='#e8b64c'>·  " +
+                _esc(_dem_tin(len(m["items"]), ngon_ngu)) + "</font>",
+                ParagraphStyle("tli", fontName=font, fontSize=8.8, leading=15,
+                               textColor=colors.HexColor("#e6ecf5"))))
+        luong += [Spacer(1, 10 * mm),
+                  Paragraph(_esc(c["tt_nguon"].upper()), ParagraphStyle(
+                      "sl", fontName=font_bold, fontSize=6.4, leading=9, textColor=GOLD, tracking=1.6)),
+                  Spacer(1, 1 * mm),
+                  Paragraph(_esc(c["nguon_du_lieu"]), ParagraphStyle(
+                      "sv", fontName=font, fontSize=7.4, leading=10.5,
+                      textColor=colors.HexColor("#9fb0c6")))]
     luong.append(PageBreak())
 
+    # ---------------- Nội dung ----------------
     if not bao_cao["sections"]:
         luong.append(Paragraph(_esc(c["khong_co_tin"]), st_o))
     else:
         # Tóm tắt điều hành
         ten_muc = ", ".join(_s(m["title"]) for m in bao_cao["sections"])
-        o_tom_tat = [
-            Paragraph(_esc(_cau_mo_dau(bao_cao, ngon_ngu)), st_o),
-            Paragraph(_esc(c["tong_quan_dong"].format(m=ten_muc)), st_o),
-            Spacer(1, 2 * mm), Paragraph("<b>" + _esc(c["tong_quan_tin_noi_bat"]) + "</b>", st_o),
-        ]
+        than = [Paragraph(_esc(c["tom_tat_tong_quan"]), ParagraphStyle(
+                    "eh", fontName=font_bold, fontSize=9.6, leading=13, textColor=acc, tracking=1.8)),
+                Spacer(1, 3 * mm),
+                Paragraph(_esc(_cau_mo_dau(bao_cao, ngon_ngu)), st_lead),
+                Spacer(1, 1.4 * mm),
+                Paragraph(_esc(c["tong_quan_dong"].format(m=ten_muc)), st_o),
+                Spacer(1, 1 * mm),
+                duong_ke(RULE, 0.5, 3 * mm, 2 * mm),
+                Paragraph(_esc(c["tong_quan_tin_noi_bat"].upper()), st_lbl),
+                Spacer(1, 1.6 * mm)]
         dem = 0
         for m in bao_cao["sections"]:
             for it in m["items"]:
                 if dem >= 8:
                     break
-                o_tom_tat.append(tieu_de_co_link(it, st_o))
+                hang = [Paragraph("•", st_o), tieu_de_co_link(it, st_o)]
+                if it["source"]:
+                    hang.append(Paragraph("<i>" + _esc(it["source"]) + "</i>", st_small))
+                # bề rộng phải trừ phần đệm 2 bên của khung tóm tắt (2 × 6 mm)
+                ctx = Table([[hang[0], hang[1]], ["", hang[2] if len(hang) > 2 else ""]],
+                            colWidths=[4 * mm, doc.width - 16 * mm])
+                ctx.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"),
+                                         ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                                         ("RIGHTPADDING", (0, 0), (-1, -1), 2),
+                                         ("TOPPADDING", (0, 0), (-1, -1), 1),
+                                         ("BOTTOMPADDING", (0, 0), (-1, -1), 2)]))
+                than.append(ctx)
                 dem += 1
             if dem >= 8:
                 break
-        luong += [Paragraph(_esc(c["tom_tat_tong_quan"]), st_h1), Spacer(1, 2 * mm)] + o_tom_tat + [Spacer(1, 6 * mm)]
+        hop = Table([[than]], colWidths=[doc.width])
+        hop.setStyle(TableStyle([
+            ("BOX", (0, 0), (-1, -1), 0.6, RULE),
+            ("LINEABOVE", (0, 0), (-1, 0), 2.4, acc),
+            ("BACKGROUND", (0, 0), (-1, -1), TINT),
+            ("LEFTPADDING", (0, 0), (-1, -1), 6), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+            ("TOPPADDING", (0, 0), (-1, -1), 5), ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ]))
+        luong += [hop, Spacer(1, 7 * mm)]
 
         nhom_truoc = None
         for m in bao_cao["sections"]:
             khoi = []
             if m["group"] != nhom_truoc:
+                if nhom_truoc is not None:
+                    khoi.append(PageBreak())
                 nhom_truoc = m["group"]
-                khoi += [PageBreak(), Paragraph(_esc(NHOM[ngon_ngu].get(nhom_truoc, nhom_truoc)), st_h1),
-                         Spacer(1, 3 * mm)]
+                khoi += [
+                    Paragraph(_esc(NHOM[ngon_ngu].get(nhom_truoc, nhom_truoc)), st_part),
+                    duong_ke(acc, 1.4, 0, 5 * mm),
+                ]
             mau = colors.HexColor(MAU.get(m["id"], "#334155"))
-            tieu_de_muc = Table(
-                [[Paragraph("<b>" + _esc(_s(m["title"])) + "</b>", st_sec),
-                  Paragraph("<b>" + _esc(_dem_tin(len(m["items"]), ngon_ngu)) + "</b>",
-                            ParagraphStyle("dem", parent=st_sec, alignment=2))]],
-                colWidths=[doc.width * 0.62, doc.width * 0.38],
-            )
-            tieu_de_muc.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), mau),
-                                             ("LEFTPADDING", (0, 0), (-1, -1), 5),
-                                             ("RIGHTPADDING", (0, 0), (-1, -1), 5),
-                                             ("TOPPADDING", (0, 0), (-1, -1), 3),
-                                             ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
-            khoi += [tieu_de_muc, Spacer(1, 1.5 * mm)]
-            dong = [[Paragraph("<b>" + _esc(c["cot_thoi_gian"]) + "</b>", st_o),
-                     Paragraph("<b>" + _esc(c["cot_tieu_de"]) + "</b>", st_o),
-                     Paragraph("<b>" + _esc(c["cot_tom_tat"]) + "</b>", st_o)]]
+            tieu_de_muc = Table([[
+                Paragraph("<b>" + _esc(_s(m["title"])) + "</b>", ParagraphStyle(
+                    "sh", fontName=font_bold, fontSize=11, leading=14, textColor=mau)),
+                Paragraph(_esc(_dem_tin(len(m["items"]), ngon_ngu)), ParagraphStyle(
+                    "shc", fontName=font, fontSize=7.2, leading=14, textColor=MUTED, alignment=2)),
+            ]], colWidths=[doc.width * 0.7, doc.width * 0.3])
+            tieu_de_muc.setStyle(TableStyle([
+                ("LINEBELOW", (0, 0), (-1, -1), 1.4, mau),
+                ("VALIGN", (0, 0), (-1, -1), "BOTTOM"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+                ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 1.4),
+            ]))
+            khoi += [Spacer(1, 4 * mm), tieu_de_muc, Spacer(1, 1.5 * mm)]
+            dong = [[Paragraph(_esc(c["cot_thoi_gian"]), st_th),
+                     Paragraph(_esc(c["cot_tieu_de"]), st_th),
+                     Paragraph(_esc(c["cot_tom_tat"]), st_th)]]
             for it in m["items"]:
                 o_td = []
                 if it["category"]:
-                    o_td.append(Paragraph(_esc(it["category"]), st_tag))
+                    o_td.append(Paragraph(_esc(it["category"].upper()), st_tag))
                 o_td.append(tieu_de_co_link(it))
                 if it["source"]:
                     o_td.append(Paragraph("<i>" + _esc(it["source"]) + "</i>", st_small))
                 tom_tat = _esc(it["summary"]) if it["summary"] else "<i>" + _esc(c["khong_co_tom_tat"]) + "</i>"
-                dong.append([p(it["time"], st_small), o_td if len(o_td) > 1 else o_td[0], Paragraph(tom_tat, st_o_j)])
-            t = bang(dong, [doc.width * 0.14, doc.width * 0.36, doc.width * 0.50])
-            t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#f1f5f9"))]))
-            khoi.append(t)
-            # (không bọc KeepTogether quanh PageBreak: sẽ sinh trang trắng)
+                _m = _RE_NGAY_GIO.match(_s(it["time"]))
+                if _m:
+                    o_gio = [Paragraph("<b>" + _esc(_m.group(2)) + "</b>", ParagraphStyle(
+                        "tm", parent=st_small, fontName=font_bold, textColor=NAVY, fontSize=8.6)),
+                        Paragraph(_esc(_m.group(1)), ParagraphStyle(
+                            "td", parent=st_small, fontSize=6.8, leading=9))]
+                else:
+                    o_gio = Paragraph("<b>" + _esc(it["time"]) + "</b>", ParagraphStyle(
+                        "tm", parent=st_small, fontName=font_bold, textColor=NAVY, fontSize=8.6))
+                dong.append([
+                    o_gio,
+                    o_td if len(o_td) > 1 else o_td[0],
+                    Paragraph(tom_tat, st_o_j),
+                ])
+            khoi.append(bang_tin(dong))
             luong += khoi
-            luong.append(Spacer(1, 5 * mm))
 
         # Danh mục bài báo gốc
         dong_ref = []
@@ -888,32 +1192,42 @@ def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file=""):
                 dong_ref.append([
                     Paragraph("<b>" + _esc(it["title"]) + "</b><br/>" +
                               _esc(f"{it['source']} {it['time']}"), st_o),
-                    Paragraph("<link href='" + _esc_attr(it["link"]) + "'>" + _esc(it["link"]) + "</link>", st_small),
+                    Paragraph("<link href='" + _esc_attr(it["link"]) + "' color='#1450c8'>" +
+                              _esc(it["link"]) + "</link>", st_small),
                 ])
         if dong_ref:
-            luong += [PageBreak(), Paragraph(_esc(c["tham_khao"]), st_h1), Spacer(1, 2 * mm),
-                      Paragraph(_esc(c["tham_khao_ghichu"]), st_small), Spacer(1, 2 * mm),
-                      bang(dong_ref, [doc.width * 0.5, doc.width * 0.5], co_tieu_de=False)]
+            refs = Table(dong_ref, colWidths=[doc.width * 0.52, doc.width * 0.48])
+            refs.setStyle(TableStyle([
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
+                ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+                ("LINEBELOW", (0, 0), (-1, -2), 0.4, RULE),
+            ]))
+            luong += [PageBreak(), Paragraph(_esc(c["tham_khao"]), st_part),
+                      duong_ke(NAVY, 1.4, 0, 4 * mm),
+                      Paragraph(_esc(c["tham_khao_ghichu"]), st_small), Spacer(1, 3 * mm), refs]
 
         # Thông tin tạo báo cáo
         thong_tin = [
             (c["tt_ngay"], ngay), (c["tt_ban"], phien), (c["tt_ngon_ngu"], c["ngon_ngu_ten"]),
-            (c["tt_tao_luc"], gio_hien_thi(bao_cao["generated_at"], ngon_ngu)),
-            (c["tt_tong_tin"], str(st["included"])),
+            (c["tt_tao_luc"], gio), (c["tt_tong_tin"], str(st["included"])),
             (c["tt_bo_qua"], str(st["skipped"])), (c["tt_mui_gio"], "Asia/Ho_Chi_Minh (GMT+7)"),
             (c["tt_nguon"], c["nguon_du_lieu"]),
-            (c["tt_cong_cu"], "Daily News pipeline (Python + Gemini + ReportLab)" + (f" · {ten_file}" if ten_file else "")),
+            (c["tt_cong_cu"], "Daily News pipeline (Python + Gemini + ReportLab)" +
+             (f" · {ten_file}" if ten_file else "")),
         ]
         b = Table([[_esc(k), _esc(v)] for k, v in thong_tin], colWidths=[46 * mm, doc.width - 46 * mm])
         b.setStyle(TableStyle([
-            ("FONTNAME", (0, 0), (-1, -1), font), ("FONTSIZE", (0, 0), (-1, -1), 8.6),
-            ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#cbd5e1")),
-            ("BACKGROUND", (0, 0), (0, -1), colors.HexColor("#f8fafc")),
+            ("FONTNAME", (0, 0), (-1, -1), font), ("FONTSIZE", (0, 0), (-1, -1), 8.4),
+            ("GRID", (0, 0), (-1, -1), 0.4, RULE),
+            ("BACKGROUND", (0, 0), (0, -1), TINT),
+            ("TEXTCOLOR", (0, 0), (0, -1), MUTED),
             ("VALIGN", (0, 0), (-1, -1), "TOP"), ("TOPPADDING", (0, 0), (-1, -1), 3),
             ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
         ]))
-        luong += [PageBreak(), Paragraph(_esc(c["thong_tin_tao"]), st_h1), Spacer(1, 2 * mm), b,
-                  Spacer(1, 2 * mm), Paragraph(_esc(c["canh_bao_ai"]), st_small)]
+        luong += [PageBreak(), Paragraph(_esc(c["thong_tin_tao"]), st_part),
+                  duong_ke(colors.HexColor("#5b6779"), 1.4, 0, 4 * mm), b,
+                  Spacer(1, 3 * mm), Paragraph(_esc(c["canh_bao_ai"]), st_small)]
 
     if not any(isinstance(x, PageBreak) for x in luong):
         luong.append(PageBreak())
