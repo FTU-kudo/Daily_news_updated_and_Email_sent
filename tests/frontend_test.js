@@ -43,13 +43,20 @@ test("trang nạp design tokens và font tự lưu trữ", () => {
 });
 
 test("khôi phục đúng hệ font cũ: Inter + Noto Serif + JetBrains Mono, tự lưu trữ", () => {
-  // Lấy nguyên văn từ bản trước redesign (commit c3c2b20) để so sánh
-  const cu = require("child_process").execSync("git show c3c2b20:docs/design-tokens.css", { cwd: GOC }).toString();
-  ["font-sans", "font-serif", "font-mono"].forEach((k) => {
-    const re = new RegExp("--" + k + ":\\s*([^;]+);");
-    const a = re.exec(cu), b = re.exec(tokens);
-    assert.ok(a && b, "thiếu token " + k);
-    assert.strictEqual(b[1].trim(), a[1].trim(), "token " + k + " phải giống bản trước redesign");
+  // Ba họ font của bản trước redesign, theo đúng thứ tự ưu tiên
+  const mong = {
+    "font-sans": ["Inter", "Geist", "system-ui"],
+    "font-serif": ["Noto Serif", "Source Serif 4", "Iowan Old Style"],
+    "font-mono": ["JetBrains Mono", "SF Mono"],
+  };
+  Object.keys(mong).forEach((k) => {
+    const m = new RegExp("--" + k + ":\\s*([^;]+);").exec(tokens);
+    assert.ok(m, "thiếu token " + k);
+    const ds = m[1].split(",").map((x) => x.trim());
+    mong[k].forEach((f, i) => {
+      const got = ds[i].replace(/^["']|["']$/g, "");
+      assert.strictEqual(got, f, "token " + k + " vị trí " + i + " phải là " + f);
+    });
   });
   assert.ok(/"Inter"/.test(tokens) && /"Noto Serif"/.test(tokens) && /"JetBrains Mono"/.test(tokens));
   assert.ok(!/"Source Serif 4"/.test(tokens.split("--font-serif")[0]), "không còn dùng font thay thế");
@@ -189,7 +196,7 @@ function dungSandbox(bomBoInit = true) {
     " globalThis.fold = fold; globalThis.highlight = highlight; globalThis.parseQuery = parseQuery;" +
     " globalThis.itemHtml = itemHtml; globalThis.dayHead = dayHead; globalThis.sessions = sessions;" +
     " globalThis.pdfCard = pdfCard; globalThis.pdfCho = pdfCho; globalThis.renderSide = renderSide;" +
-    " globalThis.sessions = sessions; globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel;";
+    " globalThis.sessions = sessions; globalThis.dayMeta = dayMeta; globalThis.moTa = moTa; globalThis.biHtml = biHtml; globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel;";
   vm.createContext(sandbox);
   vm.runInContext(ma, sandbox);
   return sandbox;
@@ -345,7 +352,8 @@ testAsync("renderDay() dựng trang thật của ngày mới nhất", async () =
   assert.ok(/class="dayhead"/.test(out), "thiếu khối đầu ngày");
   assert.ok(/class="sessions"/.test(out), "thiếu bộ chọn phiên");
   assert.ok(/class="pdfcard"/.test(out), "thiếu khối PDF");
-  assert.ok(/class="daynote"/.test(out), "thiếu câu giải thích phiên");
+  assert.ok(/class="daymeta"/.test(out), "thiếu dòng phụ giải thích phiên");
+  assert.ok(/cả hai lần cập nhật/.test(out), "thiếu câu giải thích phiên");
   assert.ok((out.match(/class="story/g) || []).length > 10, "quá ít tin được dựng");
   assert.ok(!/undefined/.test(out), "có chuỗi undefined trong HTML");
   assert.ok(!/NaN/.test(out), "có NaN trong HTML");
@@ -457,13 +465,48 @@ test("có segmented control chọn phiên với 3 lựa chọn", () => {
   ["Cả ngày", "Buổi sáng", "Buổi chiều"].forEach((n) =>
     assert.ok(out.includes(n), "thiếu nhãn " + n));
   assert.ok(/aria-current="page"/.test(out), "không đánh dấu phiên đang chọn");
-  assert.ok(/07:31/.test(out) && /16:31/.test(out), "thiếu giờ cập nhật lấy từ dữ liệu");
+  // Giờ cập nhật từng phiên nay nằm ở dòng phụ .daymeta (gộp với câu giải thích)
+  const metaOut = sb.dayMeta({ sang: { generated_at: "07:31 ngày 07/12/2026" },
+                               chieu: { generated_at: "16:31 ngày 07/12/2026" } });
+  assert.ok(/07:31/.test(metaOut) && /16:31/.test(metaOut), "thiếu giờ cập nhật lấy từ dữ liệu");
+  assert.ok(/class="daymeta"/.test(metaOut), "thiếu dòng phụ .daymeta");
   assert.ok(!/aria-current="page"[^>]*>[^<]*Buổi sáng/.test(out), "mặc định phải là Cả ngày");
 
   sb.state.ed = "sang";
   const sang = sb.sessions("2026-12-07", { sang: {}, chieu: {} }, { sang: 65, chieu: 62 });
   assert.ok(/aria-current="page"[^>]*>.*?Buổi sáng/s.test(sang), "chọn sáng phải đánh dấu đúng nút");
   sb.state.ed = "";
+});
+
+/* ================= 6b. Chế độ song ngữ ================= */
+test("chế độ song ngữ: có nút chuyển, hai cột VI/EN dùng chung dữ liệu", () => {
+  const out = sb.biHtml({ title: "Tin tiếng Việt", title_en: "English headline",
+                          summary: "Tóm tắt", summary_en: "Summary", link: "https://example.com/a",
+                          source: "VnExpress", category: "trong-nuoc", ed: "sang" }, null, { lead: false });
+  // một hàng, hai cột, mỗi cột khai báo ngôn ngữ
+  assert.ok(/class="story story--bi"/.test(out), "thiếu khung hai cột");
+  assert.ok(out.indexOf('lang="vi"') < out.indexOf('lang="en"'), "cột tiếng Việt phải đứng trước");
+  assert.ok(/story__col--vi/.test(out) && /story__col--en/.test(out), "thiếu cột ngôn ngữ");
+  // nội dung lấy từ đúng trường dữ liệu
+  assert.ok(/Tin tiếng Việt/.test(out) && /Tóm tắt/.test(out), "cột VI sai nội dung");
+  assert.ok(/English headline/.test(out) && /Summary/.test(out), "cột EN sai nội dung");
+  // nhãn phiên đổi theo ngôn ngữ của từng cột
+  assert.ok(/Buổi sáng/.test(out) && /Morning/.test(out), "nhãn phiên chưa dịch theo cột");
+  // cùng một liên kết bài gốc ở hai cột
+  assert.strictEqual((out.match(/href="https:\/\/example\.com\/a"/g) || []).length, 2);
+});
+
+test("chế độ song ngữ: bật/tắt qua tham số v=bi và có CSS hai cột", () => {
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  assert.ok(/id="btnview"/.test(html), "thiếu nút chuyển chế độ");
+  assert.ok(/aria-pressed="false"[^>]*data-i18n-title="view_toggle_title"/.test(html), "nút thiếu trạng thái/tooltip");
+  assert.ok(/p\.get\("v"\) === "bi"/.test(html), "route chưa đọc tham số v");
+  assert.ok(/state\.view === "bilingual" \? "&v=bi"/.test(html), "link chưa giữ chế độ xem");
+  // CSS: lưới hai cột, có nhánh xếp chồng cho màn hẹp
+  assert.ok(/\.story--bi\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\);/.test(html), "thiếu lưới hai cột");
+  assert.ok(/\.story__col--en\s*\{[^}]*border-left/.test(html), "thiếu vạch ngăn cột EN");
+  assert.ok(/@media \(max-width: 767px\)[\s\S]{0,6000}\.story--bi\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\);/.test(html),
+    "thiếu nhánh xếp chồng trên mobile");
 });
 
 /* ================= 7. Toàn vẹn tệp & dữ liệu ================= */
