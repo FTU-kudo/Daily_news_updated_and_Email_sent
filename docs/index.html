@@ -226,7 +226,7 @@
     display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
     gap: var(--gutter); align-items: start;
   }
-  main { min-width: 0; max-width: var(--content-max); outline: none; }
+  main { min-width: 0; max-width: none; outline: none; }
 
   /* ---------- History (sidebar) ---------- */
   .history {
@@ -484,7 +484,7 @@
     margin: var(--space-2) 0 0;
     font-size: var(--text-lg); line-height: var(--leading-relaxed);
     color: var(--color-text-secondary);
-    max-width: 66ch;
+    max-width: 68ch;
     text-wrap: pretty;
   }
   .story__summary:empty { display: none; }
