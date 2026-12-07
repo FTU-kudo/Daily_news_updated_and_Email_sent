@@ -21,7 +21,7 @@
     --shadow-2: 0 10px 24px rgba(13,36,64,.08), 0 2px 6px rgba(13,36,64,.05);
     --shadow-3: 0 22px 48px rgba(13,36,64,.18);
     --r: 16px; --r-sm: 10px; --r-xs: 7px;
-    --hdr: 0px;
+    --hdr: 176px;          /* JS cập nhật lại theo chiều cao thật của header */
     --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman', serif;
     --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
     --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, monospace;
@@ -139,7 +139,8 @@
 
   /* ---------- Thanh bên: lịch sử ---------- */
   aside {
-    position: sticky; top: calc(var(--hdr, 150px) + 14px); max-height: calc(100vh - var(--hdr, 150px) - 34px); overflow: auto;
+    position: sticky; top: calc(var(--hdr) + 14px);
+    max-height: max(240px, calc(100vh - var(--hdr) - 34px)); overflow: auto;
     background: var(--card); border: 1px solid var(--line); border-radius: var(--r);
     box-shadow: var(--shadow-1); padding: 14px 12px 10px;
   }
