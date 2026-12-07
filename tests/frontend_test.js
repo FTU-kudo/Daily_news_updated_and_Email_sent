@@ -42,9 +42,24 @@ test("trang nạp design tokens và font tự lưu trữ", () => {
   assert.ok(/name="viewport"/.test(html), "thiếu viewport");
 });
 
-test("đủ 6 tệp font tiếng Việt và mỗi @font-face có unicode-range", () => {
+test("khôi phục đúng hệ font cũ: Inter + Noto Serif + JetBrains Mono, tự lưu trữ", () => {
+  // Lấy nguyên văn từ bản trước redesign (commit c3c2b20) để so sánh
+  const cu = require("child_process").execSync("git show c3c2b20:docs/design-tokens.css", { cwd: GOC }).toString();
+  ["font-sans", "font-serif", "font-mono"].forEach((k) => {
+    const re = new RegExp("--" + k + ":\\s*([^;]+);");
+    const a = re.exec(cu), b = re.exec(tokens);
+    assert.ok(a && b, "thiếu token " + k);
+    assert.strictEqual(b[1].trim(), a[1].trim(), "token " + k + " phải giống bản trước redesign");
+  });
+  assert.ok(/"Inter"/.test(tokens) && /"Noto Serif"/.test(tokens) && /"JetBrains Mono"/.test(tokens));
+  assert.ok(!/"Source Serif 4"/.test(tokens.split("--font-serif")[0]), "không còn dùng font thay thế");
+});
+
+test("đủ 9 tệp font (3 họ × 3 subset) và mỗi @font-face có unicode-range", () => {
   const faces = tokens.match(/@font-face\s*{[\s\S]*?}/g) || [];
-  assert.strictEqual(faces.length, 6, "phải có 6 @font-face (2 họ × 3 subset)");
+  assert.strictEqual(faces.length, 9, "phải có 9 @font-face (3 họ × 3 subset)");
+  const ho = new Set(faces.map((f) => /font-family:\s*"([^"]+)"/.exec(f)[1]));
+  assert.deepStrictEqual([...ho].sort(), ["Inter", "JetBrains Mono", "Noto Serif"]);
   faces.forEach((f) => {
     assert.ok(/unicode-range:/.test(f), "@font-face thiếu unicode-range");
     assert.ok(/font-display:\s*swap/.test(f), "@font-face thiếu font-display: swap");
@@ -174,7 +189,7 @@ function dungSandbox(bomBoInit = true) {
     " globalThis.fold = fold; globalThis.highlight = highlight; globalThis.parseQuery = parseQuery;" +
     " globalThis.itemHtml = itemHtml; globalThis.dayHead = dayHead; globalThis.sessions = sessions;" +
     " globalThis.pdfCard = pdfCard; globalThis.pdfCho = pdfCho; globalThis.renderSide = renderSide;" +
-    " globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel;";
+    " globalThis.sessions = sessions; globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel;";
   vm.createContext(sandbox);
   vm.runInContext(ma, sandbox);
   return sandbox;
@@ -385,6 +400,70 @@ testAsync("tìm kiếm không phân biệt dấu hoạt động", async () => {
   const out = s.$nodes.get("main").innerHTML;
   assert.ok(/liên ngân hàng giảm/.test(out), "không khớp khi bỏ dấu");
   assert.ok(/<mark>/.test(out), "không tô sáng khi bỏ dấu");
+});
+
+/* ================= 6b. Ba yêu cầu sửa lỗi giao diện ================= */
+test("không còn dòng 'Đọc bài gốc' nhưng tiêu đề vẫn dẫn tới bài gốc", () => {
+  sb.state.lang = "vi";
+  const out = sb.itemHtml({
+    title: "Tiêu đề thử", summary: "Tóm tắt", source: "CafeF",
+    time: "07/12/2026 07:31", link: "https://example.com/bai-viet", ed: "sang",
+  });
+  assert.ok(!/Đọc bài gốc/.test(out), "vẫn còn chữ 'Đọc bài gốc'");
+  assert.ok(!/↗/.test(out), "vẫn còn mũi tên ↗");
+  assert.ok(!/story__read/.test(out), "vẫn còn khối .story__read");
+  assert.ok(/<h3 class="story__headline"><a href="https:\/\/example\.com\/bai-viet"/.test(out),
+    "tiêu đề phải là liên kết tới bài gốc");
+  assert.ok(/rel="noopener noreferrer"/.test(out), "liên kết thiếu rel an toàn");
+
+  const en = (sb.state.lang = "en", sb.itemHtml({ title: "T", summary: "S", link: "https://e.com/x" }));
+  assert.ok(!/Read the original/.test(en), "bản tiếng Anh vẫn còn nhãn đọc bài gốc");
+  sb.state.lang = "vi";
+});
+
+test("khối PDF tách bạch tiêu đề / mô tả / nút tải", () => {
+  const html = sb.pdfCard("2026-12-07");
+  assert.ok(/class="pdfcard__text"/.test(html), "thiếu lớp bọc chữ");
+  assert.ok(/<span class="pdfcard__title">/.test(html) && /<span class="pdfcard__sub">/.test(html),
+    "tiêu đề và mô tả phải là hai phần tử riêng");
+  assert.ok(/class="pdfcard__actions"/.test(html), "thiếu nhóm nút tải");
+  const iTitle = html.indexOf("pdfcard__title"), iSub = html.indexOf("pdfcard__sub"),
+        iAct = html.indexOf("pdfcard__actions");
+  assert.ok(iTitle < iSub && iSub < iAct, "thứ tự phải là tiêu đề → mô tả → nút");
+  // Mô tả không dính vào từ "Báo cáo PDF"
+  assert.ok(!/Báo cáo PDFBản tin/.test(html), "chữ bị dính: 'Báo cáo PDFBản tin'");
+  assert.ok(/· 3 phiên bản/.test(html), "mô tả phải nêu rõ số phiên bản");
+});
+
+test("thành phần con của khối flex-column đều là block (chống dính chữ)", () => {
+  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+  // .pdfcard__text và .brand__text là flex-column: các span con phải display:block
+  [".pdfcard__title", ".pdfcard__sub", ".brand__name", ".brand__tagline"].forEach((sel) => {
+    const re = new RegExp("\\" + sel + "\\s*\\{([^}]*)\\}");
+    const m = re.exec(css);
+    assert.ok(m, "thiếu rule " + sel);
+    assert.ok(/display:\s*block/.test(m[1]), sel + " phải có display:block");
+  });
+});
+
+test("có segmented control chọn phiên với 3 lựa chọn", () => {
+  sb.state.lang = "vi";
+  sb.state.ed = "";
+  const out = sb.sessions("2026-12-07", { sang: { generated_at: "07:31 ngày 07/12/2026" },
+                                          chieu: { generated_at: "16:31 ngày 07/12/2026" } },
+                          { sang: 65, chieu: 62 }, undefined);
+  const segs = out.match(/class="segment"/g) || [];
+  assert.strictEqual(segs.length, 3, "phải có 3 nút phiên");
+  ["Cả ngày", "Buổi sáng", "Buổi chiều"].forEach((n) =>
+    assert.ok(out.includes(n), "thiếu nhãn " + n));
+  assert.ok(/aria-current="page"/.test(out), "không đánh dấu phiên đang chọn");
+  assert.ok(/07:31/.test(out) && /16:31/.test(out), "thiếu giờ cập nhật lấy từ dữ liệu");
+  assert.ok(!/aria-current="page"[^>]*>[^<]*Buổi sáng/.test(out), "mặc định phải là Cả ngày");
+
+  sb.state.ed = "sang";
+  const sang = sb.sessions("2026-12-07", { sang: {}, chieu: {} }, { sang: 65, chieu: 62 });
+  assert.ok(/aria-current="page"[^>]*>.*?Buổi sáng/s.test(sang), "chọn sáng phải đánh dấu đúng nút");
+  sb.state.ed = "";
 });
 
 /* ================= 7. Toàn vẹn tệp & dữ liệu ================= */

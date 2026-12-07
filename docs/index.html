@@ -62,23 +62,26 @@
   }
   .brand { display: flex; align-items: center; gap: var(--space-3); min-width: 0; color: inherit; }
   .brand__mark {
-    flex: 0 0 auto; width: 34px; height: 34px; border-radius: var(--radius-md);
+    flex: 0 0 auto; width: 30px; height: 30px; border-radius: var(--radius-md);
     display: grid; place-items: center;
     background: var(--color-brand); color: var(--color-on-brand);
-    font-size: var(--text-sm); font-weight: var(--weight-semi);
+    font-family: var(--font-sans);
+    font-size: var(--text-xs); font-weight: var(--weight-semi);
     letter-spacing: var(--tracking-wide);
   }
   .brand__text { display: flex; flex-direction: column; min-width: 0; }
   .brand__name {
-    font-family: var(--font-serif);
-    font-size: var(--text-xl); font-weight: var(--weight-semi);
+    display: block;
+    font-family: var(--font-sans);
+    font-size: var(--text-lg); font-weight: var(--weight-semi);
     letter-spacing: var(--tracking-tight); line-height: var(--leading-tight);
     color: var(--color-text-primary);
   }
   .brand__tagline {
+    display: block;
     margin-top: 1px;
-    font-size: var(--text-xs); letter-spacing: var(--tracking-wide);
-    text-transform: uppercase; color: var(--color-text-muted);
+    font-size: var(--text-xs); letter-spacing: var(--tracking-normal);
+    color: var(--color-text-muted);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .masthead__actions { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
@@ -283,8 +286,9 @@
   }
   .dayrow:hover { background: var(--color-surface-alt); }
   .dayrow.is-active { background: var(--color-surface-sunken); border-left-color: var(--color-brand); }
+  .dayrow__main { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
   .dayrow__date { font-size: var(--text-md); font-weight: var(--weight-medium); line-height: 1.3; }
-  .dayrow__week { font-size: var(--text-sm); color: var(--color-text-muted); }
+  .dayrow__week { font-size: var(--text-sm); color: var(--color-text-muted); white-space: nowrap; }
   .dayrow__meta { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
   .dayrow__count { font-size: var(--text-sm); color: var(--color-text-muted); }
   .dayrow.is-active .dayrow__count { color: var(--color-text-secondary); }
@@ -302,11 +306,16 @@
   .dayhead h1 {
     margin: 0; overflow-wrap: break-word;
     font-family: var(--font-serif);
-    font-size: var(--text-5xl); font-weight: var(--weight-semi);
-    line-height: var(--leading-tight); letter-spacing: var(--tracking-tighter);
+    font-size: clamp(26px, 3vw, var(--text-3xl)); font-weight: var(--weight-semi);
+    line-height: var(--leading-tight); letter-spacing: var(--tracking-tight);
     color: var(--color-text-primary);
   }
-  .dayhead h1 .dow { display: block; font-size: var(--text-2xl); font-weight: var(--weight-regular); color: var(--color-text-secondary); letter-spacing: var(--tracking-normal); margin-bottom: var(--space-1); }
+  .dayhead h1 .dow {
+    display: block; margin-bottom: var(--space-1);
+    font-family: var(--font-sans);
+    font-size: var(--text-lg); font-weight: var(--weight-regular);
+    letter-spacing: var(--tracking-normal); color: var(--color-text-secondary);
+  }
   .dayhead__meta {
     margin: var(--space-3) 0 0;
     font-size: var(--text-base); color: var(--color-text-muted);
@@ -328,32 +337,54 @@
   .daynav a[aria-disabled="true"] { color: var(--color-text-faint); pointer-events: none; background: transparent; }
   .daynav .today { padding: 0 var(--space-3); font-weight: var(--weight-medium); }
 
-  /* ---------- Session tabs ---------- */
-  .sessions {
-    display: flex; align-items: stretch; flex-wrap: wrap;
-    gap: var(--space-2) var(--space-6); margin-top: var(--space-6);
-    border-bottom: 1px solid var(--color-border-subtle);
+  /* ---------- Chọn phiên: Cả ngày / Sáng / Chiều ---------- */
+  .sessions { margin-top: var(--space-6); }
+  .segmented {
+    display: inline-flex; align-items: stretch; gap: 2px;
+    padding: 3px;
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    max-width: 100%;
   }
-  .session {
-    position: relative; display: flex; flex-direction: column; gap: 2px;
-    padding: 0 0 var(--space-3); margin-bottom: -1px;
-    border-bottom: 2px solid transparent;
-    color: inherit;
-    transition: border-color var(--dur-fast) var(--ease-out);
+  .segment {
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+    min-height: 36px; padding: 0 var(--space-4);
+    font-family: var(--font-sans);
+    font-size: var(--text-base); font-weight: var(--weight-medium);
+    line-height: 1; white-space: nowrap;
+    color: var(--color-text-secondary);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: background var(--dur-fast) var(--ease-out),
+                color var(--dur-fast) var(--ease-out),
+                border-color var(--dur-fast) var(--ease-out);
   }
-  .session__label {
-    font-size: var(--text-xs); font-weight: var(--weight-semi);
-    letter-spacing: var(--tracking-wide); text-transform: uppercase;
+  .segment:hover { background: var(--color-surface); color: var(--color-text-primary); }
+  .segment:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 1px; }
+  .segment__n {
+    font-size: var(--text-xs); font-weight: var(--weight-regular);
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-muted);
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+  .segment[aria-current="page"] {
+    background: var(--color-brand); border-color: var(--color-brand);
+    color: var(--color-on-brand); font-weight: var(--weight-semi);
+    box-shadow: var(--shadow-xs);
+  }
+  .segment[aria-current="page"] .segment__n { color: var(--color-on-brand); opacity: 0.72; }
+  .segment[aria-disabled="true"] {
+    color: var(--color-text-faint); background: transparent; cursor: default; pointer-events: none;
+  }
+  .segment[aria-disabled="true"] .segment__n { color: var(--color-text-faint); }
+  .sessions__meta {
+    margin: var(--space-3) 0 0;
+    font-size: var(--text-base); line-height: var(--leading-normal);
     color: var(--color-text-muted);
   }
-  .session__value { font-size: var(--text-lg); font-weight: var(--weight-medium); color: var(--color-text-primary); }
-  .session__time { font-size: var(--text-sm); color: var(--color-text-muted); }
-  .session:hover .session__label { color: var(--color-text-secondary); }
-  .session[aria-current="page"] { border-bottom-color: var(--color-brand); }
-  .session[aria-current="page"] .session__label { color: var(--color-brand); }
-  .session[aria-disabled="true"] { cursor: default; }
-  .session[aria-disabled="true"] .session__value,
-  .session[aria-disabled="true"] .session__label { color: var(--color-text-faint); }
 
   .daynote {
     margin: var(--space-4) 0 0;
@@ -363,9 +394,10 @@
 
   /* ---------- PDF ---------- */
   .pdfcard {
-    margin-top: var(--space-6);
-    display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap;
-    padding: var(--space-4) var(--space-5);
+    margin-top: var(--space-8);
+    display: flex; align-items: center; flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
+    padding: var(--space-5) var(--space-6);
     background: var(--color-surface-alt);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
@@ -376,10 +408,27 @@
     border-radius: var(--radius-md);
   }
   .pdfcard__icon svg { width: 17px; height: 17px; }
-  .pdfcard__text { min-width: 0; }
-  .pdfcard__title { font-size: var(--text-md); font-weight: var(--weight-semi); color: var(--color-text-primary); }
-  .pdfcard__sub { font-size: var(--text-sm); color: var(--color-text-muted); margin-top: 1px; }
-  .pdfcard__actions { margin-left: auto; display: flex; gap: var(--space-2); flex-wrap: wrap; }
+  .pdfcard__text {
+    min-width: 0; flex: 1 1 220px;
+    display: flex; flex-direction: column; gap: 2px;
+  }
+  .pdfcard__title {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: var(--text-md); font-weight: var(--weight-semi);
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-tight);
+    color: var(--color-text-primary);
+  }
+  .pdfcard__sub {
+    display: block;
+    font-size: var(--text-base); line-height: var(--leading-normal);
+    color: var(--color-text-muted);
+  }
+  .pdfcard__actions {
+    display: flex; gap: var(--space-2); flex-wrap: wrap;
+    margin-left: auto;
+  }
   .pdflink {
     display: inline-flex; align-items: center; gap: var(--space-2);
     height: 34px; padding: 0 var(--space-3);
@@ -436,17 +485,20 @@
   /* ---------- Story ---------- */
   .story {
     position: relative;
-    padding: var(--space-5) 0;
+    padding: var(--space-5) 0 var(--space-6);
   }
   .story + .story { padding-top: var(--space-6); }
   .story:first-child { padding-top: var(--space-4); }
-  .story:last-child { padding-bottom: var(--space-2); }
+  .story:last-child { padding-bottom: var(--space-4); }
   .story__meta {
     display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
     margin-top: var(--space-2);
     font-size: var(--text-sm); color: var(--color-text-muted);
   }
-  .story__time { font-variant-numeric: tabular-nums; color: var(--color-text-secondary); font-weight: var(--weight-medium); }
+  .story__time {
+    font-family: var(--font-mono); font-size: var(--text-xs);
+    font-variant-numeric: tabular-nums; color: var(--color-text-secondary);
+  }
   .story__src { color: var(--color-text-muted); }
   .story__cat {
     font-size: var(--text-xs); font-weight: var(--weight-semi);
@@ -464,35 +516,27 @@
   .story__headline {
     margin: 0;
     font-family: var(--font-serif);
-    font-size: var(--text-xl); font-weight: var(--weight-semi);
+    font-size: var(--text-lg); font-weight: var(--weight-semi);
     line-height: var(--leading-snug); letter-spacing: var(--tracking-tight);
     color: var(--color-text-primary);
     text-wrap: pretty;
     overflow-wrap: break-word;
   }
   .story__headline a { color: inherit; }
-  .story__headline a:hover { color: var(--color-link); }
-  /* Liên kết bài gốc: chữ nhỏ, chỉ hiện khi có bài gốc */
-  .story__read {
-    display: inline-block; margin-top: var(--space-2);
-    font-size: var(--text-base); font-weight: var(--weight-medium);
-    color: var(--color-link);
+  .story__headline a:hover {
+    text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
   }
-  .story__read:hover { color: var(--color-link-hover); text-decoration: underline; text-underline-offset: 3px; }
-  .story__read span { font-size: var(--text-sm); }
   .story__summary {
     margin: var(--space-2) 0 0;
-    font-size: var(--text-lg); line-height: var(--leading-relaxed);
+    font-size: var(--text-base); line-height: var(--leading-relaxed);
     color: var(--color-text-secondary);
     max-width: 68ch;
     text-wrap: pretty;
   }
   .story__summary:empty { display: none; }
-  .story--lead .story__headline { font-size: var(--text-3xl); }
-  .story--lead .story__summary { font-size: var(--text-xl); }
+  /* Kiểu chữ giữ đồng nhất giữa các tin như bản trước redesign */
   @media (min-width: 900px) {
-    .story__headline { font-size: var(--text-2xl); }
-    .story--lead .story__headline { font-size: var(--text-4xl); }
+    .story__headline { font-size: var(--text-xl); }
   }
   mark { background: var(--color-mark); color: var(--color-mark-ink); padding: 0 1px; border-radius: 2px; }
 
@@ -517,7 +561,7 @@
   /* ---------- States ---------- */
   .state { padding: var(--space-16) var(--space-4); text-align: center; }
   .state__icon { width: 34px; height: 34px; margin: 0 auto var(--space-4); color: var(--color-text-faint); display: block; }
-  .state__title { margin: 0 0 var(--space-2); font-family: var(--font-serif); font-size: var(--text-3xl); font-weight: var(--weight-semi); letter-spacing: var(--tracking-tight); color: var(--color-text-primary); }
+  .state__title { margin: 0 0 var(--space-2); font-family: var(--font-sans); font-size: var(--text-3xl); font-weight: var(--weight-semi); letter-spacing: var(--tracking-tight); color: var(--color-text-primary); }
   .state__text { margin: 0 auto var(--space-6); max-width: 42ch; font-size: var(--text-lg); line-height: var(--leading-relaxed); color: var(--color-text-muted); }
   .state--error .state__title { color: var(--color-danger); }
   .state__actions { display: flex; justify-content: center; gap: var(--space-2); }
@@ -525,6 +569,8 @@
   /* skeleton */
   .sk { display: block; background: var(--color-surface-sunken); border-radius: var(--radius-sm); }
   .sk--line { height: 11px; margin-bottom: var(--space-2); }
+  .sk--line-sm { width: 34%; }
+  .sk--line-xs { width: 28%; }
   .sk--title { height: 22px; width: 74%; margin-bottom: var(--space-3); }
   .sk--kicker { height: 11px; width: 22%; margin-bottom: var(--space-4); }
   .sk--date { height: 38px; width: 52%; margin-bottom: var(--space-4); }
@@ -543,7 +589,7 @@
     display: flex; flex-wrap: wrap; gap: var(--space-6) var(--space-12);
     align-items: flex-start;
   }
-  .sitefoot__brand { font-family: var(--font-serif); font-size: var(--text-xl); font-weight: var(--weight-semi); color: var(--color-text-primary); }
+  .sitefoot__brand { font-family: var(--font-serif); font-size: var(--text-md); font-weight: var(--weight-semi); color: var(--color-text-secondary); }
   .sitefoot__desc { margin: var(--space-2) 0 0; max-width: 34ch; font-size: var(--text-base); line-height: var(--leading-relaxed); color: var(--color-text-muted); }
   .sitefoot__note { margin: 0; max-width: 56ch; font-size: var(--text-base); line-height: var(--leading-relaxed); color: var(--color-text-muted); }
   .sitefoot__meta { flex: 1 0 100%; padding-top: var(--space-5); border-top: 1px solid var(--color-border); font-size: var(--text-sm); color: var(--color-text-faint); }
@@ -620,8 +666,10 @@
     .daynav { justify-content: flex-start; }
     .sessions { gap: var(--space-5); }
     .session__value { font-size: var(--text-md); }
-    .pdfcard { flex-direction: column; align-items: stretch; gap: var(--space-3); }
-    .pdfcard__actions { margin-left: 0; }
+    .pdfcard { gap: var(--space-3); padding: var(--space-4); }
+    .pdfcard__text { flex: 1 1 100%; order: 2; }
+    .pdfcard__icon { order: 1; }
+    .pdfcard__actions { flex: 1 1 100%; order: 3; margin-left: 0; }
     .pdflink { flex: 1 1 auto; justify-content: center; }
     .story { padding: var(--space-4) 0; }
     .story__headline, .story--lead .story__headline { font-size: var(--text-xl); }
@@ -632,7 +680,15 @@
   }
   @media (max-width: 430px) {
     .brand__tagline { display: none; }
-    .sessions { gap: var(--space-4); }
+    /* Ba lựa chọn phiên chia đều bề ngang, nhãn ở trên – số tin ở dưới */
+    .segmented { display: flex; width: 100%; }
+    .segment {
+      flex: 1 1 0; min-width: 0;
+      flex-direction: column; gap: 2px;
+      min-height: 46px; padding: var(--space-2) var(--space-1);
+      font-size: var(--text-sm);
+    }
+    .segment__n { font-size: var(--text-2xs); }
   }
 
   /* ---------- In ---------- */
@@ -813,6 +869,8 @@ const I18N = {
     meta_filtered: function (shown, total, parts) {
       return shown + " trên " + total + " tin" + (parts.length ? " · " + parts.join(" · ") : "");
     },
+    meta_sang_time: function (g) { return "Bản sáng cập nhật " + g; },
+    meta_chieu_time: function (g) { return "Bản chiều cập nhật " + g; },
     note_all: "Bản tin trong ngày tổng hợp thông tin từ cả hai lần cập nhật sáng và chiều. Mỗi bài đều có nhãn phiên cập nhật.",
     note_sang: function (g) { return "Chỉ gồm các tin ghi nhận trong phiên sáng" + (g ? " (cập nhật lúc " + g + ")" : "") + "."; },
     note_chieu: function (g, hasSang) {
@@ -824,7 +882,7 @@ const I18N = {
     updated_at: function (g) { return "Cập nhật " + g; },
     last_updated: function (g) { return "Cập nhật lần cuối " + g; },
     no_update: "Chưa cập nhật",
-    pdf_title: "Báo cáo PDF", pdf_sub: function (d) { return "Bản tin ngày " + d + " · ba phiên bản"; },
+    pdf_title: "Báo cáo PDF", pdf_sub: function (d) { return "Bản tin ngày " + d + " · 3 phiên bản"; },
     dl_vi: "Tiếng Việt", dl_en: "Tiếng Anh", dl_bi: "Song ngữ",
     dl_na: "Chưa có",
     dl_busy: "Đang mở tệp…",
@@ -859,7 +917,6 @@ const I18N = {
     footer_desc: "Bản tin kinh tế, tài chính và doanh nghiệp, cập nhật mỗi ngày bằng tiếng Việt và tiếng Anh.",
     footer_note: "Nội dung được AI hỗ trợ tổng hợp từ các nguồn tin tham khảo. Vui lòng đọc bài viết gốc để xác minh thông tin. Nội dung không cấu thành khuyến nghị đầu tư.",
     footer_meta: "© FTU-kudo · Bản tin được tạo tự động",
-    read_original: "Đọc bài gốc",
   },
   en: {
     title: "Daily News — Markets & business briefing",
@@ -885,6 +942,8 @@ const I18N = {
     meta_filtered: function (shown, total, parts) {
       return shown + " of " + total + (parts.length ? " · " + parts.join(" · ") : "");
     },
+    meta_sang_time: function (g) { return "Morning edition updated " + g; },
+    meta_chieu_time: function (g) { return "Afternoon edition updated " + g; },
     note_all: "The daily briefing combines both updates — morning and afternoon. Every story is tagged with the edition it came from.",
     note_sang: function (g) { return "Stories recorded in the morning edition" + (g ? " (updated " + g + ")" : "") + "."; },
     note_chieu: function (g, hasSang) {
@@ -896,7 +955,7 @@ const I18N = {
     updated_at: function (g) { return "Updated " + g; },
     last_updated: function (g) { return "Last updated " + g; },
     no_update: "Not published yet",
-    pdf_title: "PDF report", pdf_sub: function (d) { return "Briefing for " + d + " · three editions"; },
+    pdf_title: "PDF report", pdf_sub: function (d) { return "Briefing for " + d + " · 3 editions"; },
     dl_vi: "Vietnamese", dl_en: "English", dl_bi: "Bilingual",
     dl_na: "Not available",
     dl_busy: "Opening the file…",
@@ -932,7 +991,6 @@ const I18N = {
     footer_desc: "Economics, finance and business news, published daily in Vietnamese and English.",
     footer_note: "Content is AI-assisted and compiled from reference sources. Please read the original article to verify. Nothing here constitutes investment advice.",
     footer_meta: "© FTU-kudo · Briefings are generated automatically",
-    read_original: "Read the original",
   },
 };
 
@@ -1170,7 +1228,8 @@ function renderSide(active) {
       const dot = (co.en || co.bilingual) ? '<span class="dayrow__dot" title="' + esc(t("day_dot")) + '"></span>' : "";
       return '<a class="dayrow' + (d === active ? " is-active" : "") + '" href="' + dayHref(d) + '"' +
         (d === active ? ' aria-current="page"' : "") + ">" +
-        '<span><span class="dayrow__date">' + fmtShort(d) + '</span> <span class="dayrow__week">' + thu(d) + "</span></span>" +
+        '<span class="dayrow__main"><span class="dayrow__date">' + fmtShort(d) +
+          '</span><span class="dayrow__week">' + thu(d) + "</span></span>" +
         '<span class="dayrow__meta">' + dot + '<span class="dayrow__count num">' + (inf.count || "") + "</span></span></a>";
     }).join("");
     return '<details class="month"' + (m === activeMonth ? " open" : "") + ">" +
@@ -1213,16 +1272,12 @@ function itemHtml(it, hl, opts) {
   if (pending) meta.push('<span class="story__flag">' + esc(t("untranslated")) + "</span>");
   const summary = highlight(en ? (it.summary_en || it.summary) : it.summary, terms, acc);
   const space = '<span class="story__sep" aria-hidden="true">·</span>';
-  // Phân cấp đọc: tiêu đề → nguồn/giờ/chuyên mục/phiên → tóm tắt → liên kết bài gốc
-  const readMore = url
-    ? '<a class="story__read" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' +
-      esc(t("read_original")) + '<span aria-hidden="true"> ↗</span></a>'
-    : "";
+  // Phân cấp đọc: tiêu đề (liên kết tới bài gốc) → nguồn/giờ/chuyên mục/phiên → tóm tắt.
+  // Không còn dòng "Đọc bài gốc": liên kết bài gốc đã nằm ở chính tiêu đề.
   return '<article class="story' + (opts && opts.lead ? " story--lead" : "") + '">' +
     '<h3 class="story__headline">' + titleHtml + "</h3>" +
     '<div class="story__meta">' + meta.join(space) + "</div>" +
     '<p class="story__summary">' + summary + "</p>" +
-    readMore +
   "</article>";
 }
 
@@ -1235,17 +1290,25 @@ function sessions(date, has, n, countFiltered) {
     ["sang", t("seg_sang"), n.sang, gioPhien(has, "sang"), !!has.sang],
     ["chieu", t("seg_chieu"), n.chieu, gioPhien(has, "chieu"), !!has.chieu],
   ];
-  return '<nav class="sessions" aria-label="' + esc(t("lbl_ed")) + '">' + defs.map(function (d) {
+  const segs = defs.map(function (d) {
     const on = state.ed === d[0];
-    const inner =
-      '<span class="session__label">' + esc(d[1]) + "</span>" +
-      '<span class="session__value num">' + esc(t("count_items", d[2])) + "</span>" +
-      '<span class="session__time">' + esc(d[4] ? (d[3] ? t("updated_at", d[3]) : t("no_update")) : t("seg_none")) + "</span>";
+    const inner = esc(d[1]) + '<span class="segment__n num">' + esc(String(d[2])) + "</span>";
     if (d[4]) {
-      return '<a class="session" aria-current="' + (on ? "page" : "false") + '" href="' + dayHref(date, d[0]) + '">' + inner + "</a>";
+      return '<a class="segment" aria-current="' + (on ? "page" : "false") + '" href="' + dayHref(date, d[0]) +
+        '" title="' + esc(d[1] + " · " + t("count_items", d[2])) + '">' + inner + "</a>";
     }
-    return '<span class="session" aria-disabled="true">' + inner + "</span>";
-  }).join("") + "</nav>";
+    return '<span class="segment" aria-disabled="true" title="' + esc(d[1] + " · " + t("seg_none")) + '">' + inner + "</span>";
+  }).join("");
+  // Giờ cập nhật lấy từ dữ liệu của từng phiên, không hard-code
+  const g = gioPhien(has, "sang"), c = gioPhien(has, "chieu");
+  const times = [];
+  if (g) times.push(t("meta_sang_time", g));
+  if (c) times.push(t("meta_chieu_time", c));
+  const metaLine = times.length ? '<p class="sessions__meta">' + esc(times.join(" · ")) + "</p>" : "";
+  return '<nav class="sessions" aria-label="' + esc(t("lbl_ed")) + '">' +
+      '<div class="segmented" role="group" aria-label="' + esc(t("lbl_ed")) + '">' + segs + "</div>" +
+      metaLine +
+    "</nav>";
 }
 
 function dayNote(has) {
@@ -1361,9 +1424,9 @@ function stateBlock(opts) {
 
 function skeletonMain() {
   let h = '<div class="dayhead"><span class="sk sk--kicker"></span><span class="sk sk--date"></span>' +
-          '<span class="sk sk--line" style="width:34%"></span></div>';
+          '<span class="sk sk--line sk--line-sm"></span></div>';
   for (let k = 0; k < 4; k++) {
-    h += '<div class="sk--story"><span class="sk sk--line" style="width:28%"></span>' +
+    h += '<div class="sk--story"><span class="sk sk--line sk--line-xs"></span>' +
          '<span class="sk sk--title"></span><span class="sk sk--line"></span></div>';
   }
   return h;
