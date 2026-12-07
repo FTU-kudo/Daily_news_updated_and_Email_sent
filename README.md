@@ -53,25 +53,28 @@ Fed, ECB (RSS)        ┘                            │        │             
 
 | Phiên bản | Nội dung | Tên file khi tạo | Lưu trong kho |
 |---|---|---|---|
-| Tiếng Việt | Giữ bố cục/report cũ | `Daily_News_Vietnamese_YYYY-MM-DD_HHMMSS.pdf` | `docs/pdf/YYYY-MM-DD-<sang\|chieu>.pdf` |
+| Tiếng Việt | **BÁO CÁO PHÂN TÍCH TIN TỨC THỊ TRƯỜNG** (có Tóm tắt điều hành) | `Daily_News_Vietnamese_YYYY-MM-DD_HHMMSS.pdf` | `docs/pdf/YYYY-MM-DD-<sang\|chieu>.pdf` |
 | Tiếng Anh | **DAILY GLOBAL NEWS BRIEFING** | `Daily_News_English_YYYY-MM-DD_HHMMSS.pdf` | `docs/pdf/YYYY-MM-DD-<phiên>-en.pdf` |
 | Song ngữ | Phần tiếng Việt + phần tiếng Anh trong **một** file | `Daily_News_Bilingual_YYYY-MM-DD_HHMMSS.pdf` | `docs/pdf/YYYY-MM-DD-<phiên>-bi.pdf` |
 
 Tên file có giờ–phút–giây nên **không bao giờ ghi đè báo cáo cũ**. Đường dẫn PDF tiếng Việt trong
 `docs/pdf/` giữ đúng quy ước cũ (`YYYY-MM-DD-sang.pdf`) để mọi link đã phát hành vẫn dùng được.
 
-### Bố cục bản tiếng Anh (`en`)
+### Bố cục PDF (giống nhau ở cả ba phiên bản)
 
-1. Bìa: tiêu đề *DAILY GLOBAL NEWS BRIEFING*, phụ đề *Business, Finance, Economics, Markets and
-   International Affairs*, ngày dữ liệu, phiên, số tin, nguồn dữ liệu, mục lục.
-2. **Executive Summary** — số liệu đếm được từ dữ liệu + các tiêu đề đáng chú ý (có link).
-3. **PART 1 · VIETNAM**: *Vietnam macro & corporate news*, *CafeF timeline*, *CafeBiz timeline*.
-4. **PART 2 · INTERNATIONAL**: *Global macro news*, *Global financial data (Mediastack)*.
-5. **Original Article References** — danh sách link gốc bấm được.
-6. **Report Generation Information** — ngày, phiên, ngôn ngữ, số tin, số tin bị bỏ, múi giờ, nguồn.
+1. **Bìa**: khối thương hiệu *DN · DAILY NEWS*, tiêu đề báo cáo, phụ đề, phiên + ngày dữ liệu, giờ tạo
+   (GMT+7), ba ô số liệu (tổng số tin · số chuyên mục · phiên bản), **mục lục** và dòng nguồn dữ liệu.
+2. **Tóm tắt điều hành / Executive Summary** — câu mở đầu chỉ dùng số liệu đếm được từ dữ liệu
+   (số tin, số nguồn, số chuyên mục), danh sách chuyên mục chính, và các **tiêu đề đáng chú ý** (bấm mở bài gốc).
+3. **Các phần** (PHẦN I / PHẦN II, *PART 1 · VIETNAM* / *PART 2 · INTERNATIONAL*) và từng chuyên mục.
+4. **Thông tin tạo báo cáo**: ngày dữ liệu, phiên, ngôn ngữ, giờ tạo, số tin, số tin bị bỏ, múi giờ, nguồn.
 
-Mỗi tin gồm: giờ đăng (giờ VN), nhãn chuyên mục (đã dịch nhãn sang tiếng Anh), tiêu đề (link gốc),
-nguồn báo, tóm tắt AI tiếng Anh. Tin chưa có bản dịch **không** xuất hiện trong bản tiếng Anh; số lượng
+Mỗi tin gồm: giờ đăng (giờ VN), nhãn chuyên mục, **tiêu đề — đã gắn chìm link tới bài gốc**, nguồn báo,
+tóm tắt AI. Không có trang "danh mục link" riêng: toàn bộ đường dẫn nằm ngay trong tiêu đề (và trong
+mục *tiêu đề đáng chú ý*), nên bản PDF gọn và sạch hơn — không còn chuỗi URL dài hiển thị trên trang.
+
+Nội dung tiếng Việt và tiếng Anh dùng **cùng một bố cục**; bản song ngữ là phần tiếng Việt nối tiếp
+phần tiếng Anh trong một tệp. Tin chưa có bản dịch **không** xuất hiện trong bản tiếng Anh; số lượng
 bị bỏ được ghi ở bìa và trang thông tin.
 
 ### Yêu cầu kỹ thuật đã đáp ứng
@@ -79,7 +82,7 @@ bị bỏ được ghi ở bìa và trang thông tin.
 * Unicode + dấu tiếng Việt: dùng font Unicode (Times New Roman/DejaVu) — đã kiểm thử bằng cách trích
   xuất text từ PDF.
 * Bảng không tràn trang, tiêu đề/tóm tắt dài tự xuống dòng; dòng không bị cắt giữa hai trang.
-* Link gốc bấm được (annotation `/URI`).
+* Link gốc bấm được (annotation `/URI`) và **gắn chìm trong tiêu đề**, không in URL thô ra trang.
 * Số trang + header/footer trên mọi trang (trừ bìa).
 * Mọi ngày giờ hiển thị theo `Asia/Ho_Chi_Minh` (GMT+7).
 * Báo cáo lớn (kiểm thử với 300 tin dài) vẫn xuất được, không hỏng bố cục.

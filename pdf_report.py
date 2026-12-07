@@ -708,27 +708,6 @@ def _khoi_muc(muc, ngon_ngu):
     )
 
 
-def _khoi_tham_khao(bao_cao, ngon_ngu):
-    c = CHU[ngon_ngu]
-    dong, n = [], 0
-    for m in bao_cao["sections"]:
-        for it in m["items"]:
-            if not it["link"]:
-                continue
-            n += 1
-            dong.append(
-                f"<li>{_esc(it['title'])} "
-                f"<span class='m'>— {_esc(it['source'] or '')} {_esc(it['time'])}</span><br>"
-                f"<a class='u' href='{_esc_attr(it['link'])}'>{_esc(it['link'])}</a></li>"
-            )
-    if not dong:
-        return ""
-    return (
-        f"<h2 class='sec' style='border-bottom-color:#0d2440; page-break-before:always'>{c['tham_khao']}</h2>"
-        f"<p class='note'>{c['tham_khao_ghichu']} ({n})</p><ol class='refs'>{''.join(dong)}</ol>"
-    )
-
-
 def _khoi_thong_tin(bao_cao, ngon_ngu, ten_file=""):
     c = CHU[ngon_ngu]
     st = bao_cao["stats"]
@@ -771,7 +750,6 @@ def xay_html(bao_cao, ngon_ngu, kem_bia=True, ten_file=""):
                     f"{_esc(NHOM[ngon_ngu].get(nhom_truoc, nhom_truoc))}</div>"
                 )
             phan.append(_khoi_muc(m, ngon_ngu))
-        phan.append(_khoi_tham_khao(bao_cao, ngon_ngu))
         phan.append(_khoi_thong_tin(bao_cao, ngon_ngu, ten_file))
     return (
         "<!DOCTYPE html><html lang='" + ("vi" if ngon_ngu == "vi" else "en") + "'><head>"
@@ -1182,30 +1160,6 @@ def _ghi_pdf_reportlab(bao_cao, ngon_ngu, duong_dan_ra, ten_file=""):
                 ])
             khoi.append(bang_tin(dong))
             luong += khoi
-
-        # Danh mục bài báo gốc
-        dong_ref = []
-        for m in bao_cao["sections"]:
-            for it in m["items"]:
-                if not it["link"]:
-                    continue
-                dong_ref.append([
-                    Paragraph("<b>" + _esc(it["title"]) + "</b><br/>" +
-                              _esc(f"{it['source']} {it['time']}"), st_o),
-                    Paragraph("<link href='" + _esc_attr(it["link"]) + "' color='#1450c8'>" +
-                              _esc(it["link"]) + "</link>", st_small),
-                ])
-        if dong_ref:
-            refs = Table(dong_ref, colWidths=[doc.width * 0.52, doc.width * 0.48])
-            refs.setStyle(TableStyle([
-                ("VALIGN", (0, 0), (-1, -1), "TOP"),
-                ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 6),
-                ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
-                ("LINEBELOW", (0, 0), (-1, -2), 0.4, RULE),
-            ]))
-            luong += [PageBreak(), Paragraph(_esc(c["tham_khao"]), st_part),
-                      duong_ke(NAVY, 1.4, 0, 4 * mm),
-                      Paragraph(_esc(c["tham_khao_ghichu"]), st_small), Spacer(1, 3 * mm), refs]
 
         # Thông tin tạo báo cáo
         thong_tin = [
