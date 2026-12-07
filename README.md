@@ -45,6 +45,7 @@ Fed, ECB (RSS)        ┘                            │        │             
 | `dich_bu.py` | Script + workflow chạy tay để dịch bù số lớn tin cũ |
 | `tools/backfill_pdfs.py` | Xuất bù PDF tiếng Anh / song ngữ cho các ngày đã có trong kho |
 | `docs/index.html` | Trang web (GitHub Pages): đọc `data/index.json` + `data/YYYY-MM-DD.json`, chuyển ngôn ngữ, tải 3 bản PDF |
+| `docs/design-tokens.css` | Toàn bộ token thiết kế (màu, chữ, khoảng cách, bo góc, bóng đổ) của trang web |
 | `tests/` | Kiểm thử PDF, kho lưu trữ, quy trình, giao diện (không gọi mạng/AI) |
 
 ---
@@ -106,29 +107,47 @@ khởi động được (máy thiếu `libpango`), hệ thống **tự chuyển 
 
 * Đọc `docs/data/index.json` (danh mục ngày, phiên, danh sách PDF theo ngôn ngữ) và
   `docs/data/YYYY-MM-DD.json`.
-* Mỗi ngày có khối **TẢI BÁO CÁO PDF / DOWNLOAD THE REPORT (PDF)** với 3 lựa chọn:
-  🇻🇳 Ấn bản tiếng Việt · 🇬🇧 Ấn bản tiếng Anh · 🌐 Song ngữ (Việt + Anh).
-  * Nút tải hiện đúng ngôn ngữ đang xem, có trạng thái "đang chuẩn bị tệp", chặn bấm lặp,
-    báo lỗi rõ ràng, và hiện "Chưa có cho ngày này" nếu ngày đó thiếu bản tương ứng.
+* Mỗi ngày có thanh hành động phụ **Tải báo cáo PDF** ngay dưới phần tóm tắt ngày, với ba liên kết
+  ngắn **VI · EN · VI+EN**. Trạng thái: đang chuẩn bị tệp, chặn bấm lặp, báo lỗi kèm nút *Thử lại*,
+  và nhãn *Chưa có* nếu ngày đó thiếu bản tương ứng.
   * Đường dẫn lấy từ `index.json → reports[phiên][ngôn ngữ]`; tự lùi về khóa cũ `pdfs` (tiếng Việt)
     với dữ liệu lịch sử đã phát hành.
 * Chuyển ngôn ngữ **VI ⇄ EN** đổi cả: tiêu đề trang, nhãn bộ lọc, tiêu đề & tóm tắt tin, nhãn chuyên
-  mục, nhãn chọn phiên, thông báo rỗng/lỗi, và **nhãn nút tải**. Tên riêng, mã cổ phiếu, chỉ số
+  mục, nhãn phiên, thông báo rỗng/lỗi, và **nhãn nút tải**. Tên riêng, mã cổ phiếu, chỉ số
   (VN-Index, HOSE…) không bị dịch.
-* Giao diện responsive: khối tải PDF chuyển thành một cột trên điện thoại.
 
-### Thiết kế (bản 12/2026)
+### Thiết kế (bản 12/2026 — *Quiet Intelligence / Editorial Briefing*)
 
-* Phong cách **biên tập (editorial)**: nền giấy ấm, chữ serif cho tiêu đề & tóm tắt, chữ sans cho
-  nhãn/điều hướng, nhấn vàng đồng — đồng bộ với bìa PDF.
-* Không tải tài nguyên ngoài (không webfont, không CDN): trang tự chứa trong một tệp
-  `docs/index.html`, chạy được cả khi offline và tải nhanh.
-* Thanh bên (lịch sử bản tin) dính theo cuộn trang, tự đo chiều cao header bằng biến CSS `--hdr`
-  nên không bị che khi header xuống nhiều dòng trên màn hình hẹp.
-* Có **dark mode** theo `prefers-color-scheme`, tôn trọng `prefers-reduced-motion`,
-  focus ring rõ ràng cho bàn phím, contrast chữ ≥ 4.5:1.
-* Bảng tải PDF thu gọn thành lưới 3 thẻ → 1 cột trên điện thoại; phần tử bị vô hiệu hoá dùng
-  `aria-disabled="true"` và không còn là liên kết.
+Hướng thiết kế: **nội dung dẫn dắt, công cụ lùi lại**. Giao diện là một mặt báo tài chính, không phải
+bảng điều khiển quản trị.
+
+* **Hai tầng thanh trên cùng.** Tầng 1 (global bar, 60 px, nền trắng) chỉ có nhận diện + chuyển ngôn
+  ngữ. Tầng 2 (context bar) chỉ có ô tìm kiếm, nút *Tìm kiếm*, nút *Bộ lọc* và bộ chuyển ngày
+  ← `07/12/2026` →. Không còn khối xanh đậm, không còn 7–8 control hiện thường trực.
+* **Bộ lọc nâng cao trong popover** (nguồn, phiên, khoảng ngày, phân biệt dấu): mở bằng nút *Bộ lọc*,
+  đóng bằng `Esc`, bấm ra ngoài hoặc nút *Áp dụng*.
+* **Thanh bên là timeline biên tập**: ngày cỡ 14 px + thứ màu dịu + số tin dạng text nhẹ. Không còn
+  badge `S` / `C`; ngày có bản dịch tiếng Anh/PDF được đánh dấu bằng một chấm nhỏ. Ngày đang xem dùng
+  nền tonal nhẹ + vạch nhấn 2 px bên trái.
+* **Hero ngày**: ngày tháng là headline (serif, 26–32 px), nhãn *BẢN TIN THỊ TRƯỜNG* là eyebrow nhỏ;
+  ba phiên *Cả ngày / Sáng / Chiều* là segmented summary dạng text + số liệu tabular, không phải ba card.
+* **News item**: `giờ (mono) · nguồn · chuyên mục · phiên` ở dòng metadata 11 px → **headline serif
+  16 px** → summary 13 px màu dịu (tối đa ~68 ký tự/dòng). Không viền card; phân tách bằng đường kẻ
+  1 px rất nhạt + hover nền `--color-surface`. Nhãn chuyên mục là text uppercase nhẹ, không badge nền đậm.
+* **Design tokens**: mọi màu / cỡ chữ / khoảng cách / bo góc / bóng đổ nằm trong
+  `docs/design-tokens.css`; **không còn `style="..."` inline hay mã màu hard-code** trong component.
+  Button & input bo 6 px, card/modal 12 px, không dùng pill button cho action.
+* **Trạng thái đầy đủ**: skeleton khi tải (không spinner toàn trang), empty („Không có bản tin cho ngày
+  này" + CTA về ngày gần nhất), error (thông báo + *Thử lại*), focus ring 2 px `--color-accent` cho mọi
+  phần tử tương tác, hover cho item/button/link.
+* **Responsive**: ≥1280 px sidebar 272 px dính + cột đọc tối đa 780 px; 1024–1279 px sidebar 220 px;
+  ≤1023 px sidebar thành dải ngày cuộn ngang phía trên nội dung; ≤767 px một cột, bộ lọc thành drawer
+  toàn chiều rộng, không tràn ngang.
+* Không gradient trang trí, không glassmorphism, không animation xuất hiện; chỉ transition 150–200 ms
+  cho hover/focus.
+* **Dark mode** theo `prefers-color-scheme` (chỉ đổi giá trị token), tôn trọng `prefers-reduced-motion`,
+  contrast chữ ≥ 4.5:1 (đã tính: `--color-text-muted` #64748B = 4.76:1 trên trắng).
+* Không tải tài nguyên ngoài (không webfont, không CDN): trang chạy offline được.
 
 ---
 
@@ -182,7 +201,7 @@ Ghi chú: `PHIEN=sang|chieu` ép phiên khi chạy thử; `ENABLE_EMAIL=true` m�
 ```bash
 pip install -r requirements-dev.txt
 python -m pytest -q tests/          # 53 test: PDF, kho lưu trữ, quy trình, an toàn khóa bí mật
-node tests/frontend_test.js         # 12 test giao diện (cần Node.js >= 18)
+node tests/frontend_test.js         # 15 test giao diện (cần Node.js >= 18)
 ```
 
 * `tests/test_pdf_report.py` — mô hình dữ liệu đa ngữ, tách nội dung vi/en, không in chuỗi lỗi API,

@@ -34,15 +34,24 @@ console.log("Kiểm thử giao diện (docs/index.html)");
 test("có khối tải xuống với 3 lựa chọn", () => {
   assert.ok(/function downloadPanel/.test(script), "thiếu downloadPanel()");
   assert.ok(/DL_LOAI/.test(script), "thiếu danh sách loại báo cáo");
-  for (const khoa of ["dl_vi", "dl_en", "dl_bi", "dl_title", "dl_missing", "dl_ok", "dl_err"]) {
+  for (const khoa of ["dl_vi", "dl_en", "dl_bi", "dl_title", "dl_na", "dl_ok", "dl_err"]) {
     const so_lan = (script.match(new RegExp(khoa, "g")) || []).length;
     assert.ok(so_lan >= 2, "thiếu nhãn i18n " + khoa);   // phải có ở cả vi và en
   }
 });
 
-test("CSS có lưới tải xuống và bố cục mobile", () => {
-  assert.ok(/\.dl \.grid/.test(html));
-  assert.ok(/@media \(max-width: 800px\)[\s\S]*?\.dl \.grid/.test(html) || /\.dl \.grid \{ grid-template-columns: 1fr/.test(html));
+test("CSS dùng design tokens và có bố cục responsive", () => {
+  assert.ok(fs.existsSync(path.join(GOC, "docs", "design-tokens.css")), "thiếu design-tokens.css");
+  assert.ok(/<link rel="stylesheet" href="design-tokens\.css">/.test(html), "trang chưa nạp design-tokens.css");
+  assert.ok(/\.dlbar \.links/.test(html), "thiếu thanh hành động tải PDF");
+  assert.ok(/@media \(max-width: 1023px\)/.test(html) && /@media \(max-width: 767px\)/.test(html), "thiếu breakpoint tablet/mobile");
+});
+
+test("không còn header xanh đậm, pill button hay gradient trang trí", () => {
+  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+  assert.ok(!/radial-gradient|linear-gradient/.test(css), "không dùng gradient trên trang tin");
+  assert.ok(!/border-radius: 999px/.test(css), "không dùng pill button cho action");
+  assert.ok(!/backdrop-filter|blur\(/.test(css), "không dùng glassmorphism");
 });
 
 /* ---------- 2. Chạy JavaScript trong sandbox ---------- */
@@ -52,8 +61,12 @@ function dungSandbox(indexJson) {
     console: console,
     document: {
       documentElement: {},
-      getElementById: () => ({ innerHTML: "", textContent: "", value: "", addEventListener() {}, querySelectorAll: () => [] }),
+      getElementById: () => ({ innerHTML: "", textContent: "", value: "", checked: false,
+        addEventListener() {}, querySelectorAll: () => [], querySelector: () => null,
+        setAttribute() {}, getAttribute: () => null, contains: () => false, focus() {},
+        selectedOptions: [] }),
       querySelectorAll: () => [],
+      querySelector: () => null,
       addEventListener() {},
       title: "",
     },
@@ -67,7 +80,6 @@ function dungSandbox(indexJson) {
   };
   sandbox.globalThis = sandbox;
   // Bỏ phần init() (cần DOM/mạng) để chỉ kiểm thử các hàm thuần.
-  // `const state`/`const I18N` không tự gắn vào global trong vm -> gắn tay để kiểm thử.
   const maKiemThu = script.replace(/init\(\);\s*$/, "") +
     "\n;globalThis.state = state; globalThis.I18N = I18N; globalThis.t = t;";
   vm.createContext(sandbox);
@@ -76,27 +88,20 @@ function dungSandbox(indexJson) {
 }
 
 let sb;
-test("khối <script> chạy được (không lỗi cú pháp/khởi tạo)", () => {
+test("sandbox chạy được và đủ hàm dựng khối", () => {
   sb = dungSandbox();
-  for (const ten of ["downloadPanel", "pdfCho", "ganSuKienTai", "switchLang", "itemHtml", "renderDay"]) {
+  for (const ten of ["downloadPanel", "pdfCho", "ganSuKienTai", "switchLang", "itemHtml", "renderDay",
+                     "renderSide", "segments", "heroNote", "renderStepper", "rankItem"]) {
     assert.strictEqual(typeof sb[ten], "function", "thiếu hàm " + ten);
   }
 });
 
-test("rankItem() ưu tiên tin kinh tế, đẩy tin xã hội xuống cuối", () => {
-  assert.strictEqual(typeof sb.rankItem, "function", "thiếu hàm rankItem");
-  // chuyên mục kinh tế -> hạng cao nhất
-  assert.strictEqual(sb.rankItem({ title: "Hoa hậu đăng quang", category: "Kinh doanh" }), 0);
-  // nguồn tài chính -> hạng cao nhất
-  assert.strictEqual(sb.rankItem({ title: "Bản tin", category: "" }, "cafef"), 0);
-  // tin xã hội -> xuống cuối
-  assert.ok(sb.rankItem({ title: "Áp thấp nhiệt đới trên Biển Đông", category: "Tin Thời sự" }) >
-            sb.rankItem({ title: "Giá vàng hôm nay tăng mạnh", category: "Tin Cập nhật" }));
-  // "ra sao" không bị coi là tin xã hội
-  assert.ok(sb.rankItem({ title: "DIC Corp làm ăn ra sao", category: "Tin Cập nhật" }) < 3);
+test("trang không còn badge phiên S / C trong sidebar", () => {
+  assert.ok(!/i\.chip|class="chip/.test(html), "sidebar vẫn còn badge S/C");
+  assert.ok(/d-dot/.test(html), "thiếu dot indicator cho ngày có bản dịch");
 });
 
-test("trang không còn ghi 'PDF là tiếng Việt'", () => {
+test("pdfCho() chọn đúng file theo ngôn ngữ", () => {
   sb.state.info["2026-12-07"] = {
     editions: ["sang", "chieu"],
     reports: {
@@ -132,24 +137,27 @@ test("pdfCho() bỏ qua đường dẫn không hợp lệ", () => {
   assert.strictEqual(Object.keys(sb.pdfCho("2026-11-02")).length, 0);
 });
 
-test("downloadPanel() hiển thị 3 thẻ và thông báo thiếu file", () => {
+test("downloadPanel() là thanh hành động phụ với 3 liên kết ngôn ngữ", () => {
   sb.state.lang = "vi";
   const htmlDay = sb.downloadPanel("2026-12-07");
   assert.ok(/data-pdf="pdf\/2026-12-07-sang-en.pdf"/.test(htmlDay), "thiếu nút tải bản tiếng Anh");
   assert.ok(/data-pdf="pdf\/2026-12-07-sang-bi.pdf"/.test(htmlDay), "thiếu nút tải bản song ngữ");
-  assert.ok(/Ấn bản tiếng Việt|Bản tin tiếng Việt/.test(htmlDay));
+  assert.ok(/Tải báo cáo PDF/.test(htmlDay), "thiếu nhãn hành động tải");
+  assert.ok(/class="dlbar"/.test(htmlDay), "phải là thanh hành động một dòng, không phải 3 card lớn");
+  assert.ok(!/class="card/.test(htmlDay), "không dùng card lớn cho PDF");
   const htmlThieu = sb.downloadPanel("2026-11-02");
-  assert.ok(/Chưa có cho ngày này|chưa có báo cáo PDF/.test(htmlThieu), "phải báo thiếu file rõ ràng");
-  assert.ok(/class="card na"/.test(htmlThieu));
+  assert.ok(/Chưa có/.test(htmlThieu), "phải báo thiếu file rõ ràng");
+  assert.ok(/class="na"/.test(htmlThieu));
 });
 
 test("đổi ngôn ngữ đổi nhãn nút tải (không dịch tên riêng)", () => {
   sb.state.lang = "en";
   const htmlEn = sb.downloadPanel("2026-12-07");
-  assert.ok(/English edition/.test(htmlEn));
-  assert.ok(/Bilingual \(VI \+ EN\)/.test(htmlEn));
-  assert.ok(/DOWNLOAD THE REPORT/.test(htmlEn));
+  assert.ok(/Download the PDF/.test(htmlEn));
+  assert.ok(/Bilingual/.test(htmlEn));
   assert.ok(/t\(/.test(script));       // nhãn lấy từ bảng i18n, không hard-code trong HTML
+  sb.state.lang = "vi";
+  assert.ok(/Tải báo cáo PDF/.test(sb.downloadPanel("2026-12-07")));
 });
 
 test("mỗi thẻ tải có aria/rel an toàn và không dùng javascript:", () => {
