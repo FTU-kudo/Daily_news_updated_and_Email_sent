@@ -157,6 +157,20 @@ def test_html_thoat_ky_tu_nguy_hiem():
     assert "&lt;script&gt;" in html
 
 
+def test_bia_dung_navy_dac_khong_gradient():
+    """Bìa PDF dùng navy đặc của nhận diện (không gradient trang trí)."""
+    html = pr.xay_html(pr.du_lieu_bao_cao(kho_mau(), "vi"), "vi")
+    assert "linear-gradient" not in html
+    assert "background-color: #0c2340" in html
+
+
+def test_mau_nhan_chuyen_muc_dong_bo_voi_website():
+    """Màu nhận diện chuyên mục trong PDF khớp hệ màu của website."""
+    assert pr.MAU["trong-nuoc"] == "#0c2340"
+    assert pr.MAU["quoc-te"] == "#1f6f5c"
+    assert "gradient" not in pr._CSS_CO_CHUNG.lower()
+
+
 # ----------------------------------------------------------------------
 # Xuất PDF thật
 # ----------------------------------------------------------------------

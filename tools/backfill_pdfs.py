@@ -29,19 +29,25 @@ import sys
 GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, GOC)
 
-from archive import PDF_DIR, DATA_DIR, THU_TU_PHIEN, _file_pdf, xay_lai_index  # noqa: E402
+from archive import (  # noqa: E402
+    PDF_DIR, DATA_DIR, THU_TU_PHIEN, _file_pdf, phien_tu_gio, xay_lai_index,
+)
 from pdf_report import tao_pdf, tao_pdf_song_ngu  # noqa: E402
 
 RE_NGAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def _phien_cua_ngay(goi):
-    """Các phiên có trong kho của ngày này (theo thứ tự sáng -> chiều)."""
+    """Các phiên có trong kho của ngày này (theo thứ tự sáng -> chiều).
+
+    Bản ghi cũ không có trường ``editions``: suy phiên từ giờ tổng hợp — cùng quy tắc
+    mà archive.xay_lai_index() dùng, nếu không file PDF sẽ nằm ở phiên chưa từng tồn tại.
+    """
     editions = goi.get("editions") or {}
     co = [e for e in THU_TU_PHIEN if e in editions]
     if co:
         return co
-    return ["sang"]
+    return [phien_tu_gio(goi.get("generated_at", ""))]
 
 
 def xuat_bu(ngay_tu=None, ngay_den=None, ngon_ngu=("en", "bilingual"), force=False):
