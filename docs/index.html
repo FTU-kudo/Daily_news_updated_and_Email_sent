@@ -67,6 +67,24 @@
   .tab.on { background: var(--navy); color: #fff; border-color: var(--navy); }
   .tab.on small { color: #cbd5e1; }
   .tab[aria-disabled=true] { opacity: .45; pointer-events: none; }
+  /* ---------- Khối tải báo cáo PDF ---------- */
+  .dl { width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .dl h3 { margin: 0 0 4px; font-size: 15px; letter-spacing: .4px; }
+  .dl .hint { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+  .dl .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .dl a.card { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line);
+               border-radius: 8px; text-decoration: none; color: var(--text); background: var(--bg); min-height: 74px; }
+  .dl a.card:hover { border-color: var(--navy); box-shadow: 0 0 0 1px var(--navy) inset; }
+  .dl a.card .flag { font-size: 11px; font-weight: bold; letter-spacing: .6px; color: var(--muted); }
+  .dl a.card .nm { font-weight: bold; font-size: 14px; }
+  .dl a.card .sub { font-size: 12px; color: var(--muted); }
+  .dl a.card.busy { opacity: .55; pointer-events: none; }
+  .dl a.card.busy .sub::after { content: " …"; }
+  .dl a.card.na { opacity: .45; cursor: not-allowed; }
+  .dl .msg { font-size: 13px; margin-top: 8px; min-height: 18px; color: var(--muted); }
+  .dl .msg.ok { color: #15803d; }
+  .dl .msg.err { color: #b91c1c; }
+  @media (max-width: 800px) { .dl .grid { grid-template-columns: 1fr; } }
   .edinfo { width: 100%; font-size: 14px; background: var(--card); border-left: 4px solid var(--navy); padding: 8px 12px; border-radius: 4px; }
   aside a.day span i.chip { font-style: normal; font-weight: bold; font-size: 10px; padding: 0 4px; margin-right: 3px; border-radius: 3px; }
   aside a.day span i.chip.s { background: #fef3c7; color: #92400e; }
@@ -204,6 +222,16 @@ const I18N = {
     day_fail: function (d) { return "Không tải được dữ liệu ngày " + d + "."; },
     prev: "◀ Ngày trước", next: "Ngày sau ▶",
     pdf: function (e, g) { return "Tải PDF bản " + ED_TEN.vi[e].toLowerCase() + g; },
+    dl_title: "TẢI BÁO CÁO PDF",
+    dl_hint: function (d) { return "Báo cáo của ngày " + d + " ở cả ba phiên bản. Tệp PDF mở ở tab mới và có thể lưu lại."; },
+    dl_vi: "Ấn bản tiếng Việt", dl_en: "Ấn bản tiếng Anh", dl_bi: "Song ngữ (Việt + Anh)",
+    dl_sub_vi: "Bản tin tiếng Việt", dl_sub_en: "English briefing", dl_sub_bi: "Cả hai ngôn ngữ",
+    dl_na: "Chưa có cho ngày này",
+    dl_busy: "Đang chuẩn bị tệp…",
+    dl_ok: "✅ Tệp đang được mở ở tab mới. Nếu không thấy, hãy kiểm tra trình chặn cửa sổ bật lên.",
+    dl_err: "Không mở được tệp. Hãy thử lại hoặc tải trực tiếp bằng liên kết bên dưới.",
+    dl_missing: "Ngày này chưa có báo cáo PDF. Báo cáo được tạo tự động cùng với bản tin.",
+    dl_retry: "Thử lại",
     meta_all: function (n) { return n + " tin trong ngày"; },
     meta_filtered: function (shown, edName, secName, total) {
       return shown + " tin" + (edName ? " · bản " + edName : "") + (secName ? " · nguồn “" + secName + "”" : "") + " (trên tổng " + total + " tin của ngày)";
@@ -234,7 +262,7 @@ const I18N = {
     lbl_from: "From", lbl_to: "To", lbl_accent: "Match accents", tip_kw: "Applies only when searching by keyword",
     side_title: "Archive", loading_side: "Loading…", loading_main: "Loading data…",
     footer_copy: "© FTU-kudo. All rights reserved.",
-    footer_ai: "Summaries are AI-generated, for reference only, and not investment advice. Vietnamese-language items are machine-translated into English; the PDF reports are in Vietnamese.",
+    footer_ai: "Summaries are AI-generated, for reference only, and not investment advice. Vietnamese-language items are machine-translated into English; PDF reports are available in Vietnamese, English and bilingual editions.",
     month: function (m, y) { return MONTHS_EN_FULL[+m - 1] + " " + y; },
     chip_title: function (e) { return ED_TEN.en[e] + " edition available"; },
     chip: { sang: "AM", chieu: "PM" },
@@ -257,6 +285,16 @@ const I18N = {
     day_fail: function (d) { return "Could not load the data for " + d + "."; },
     prev: "◀ Previous day", next: "Next day ▶",
     pdf: function (e, g) { return "Download PDF (Vietnamese) · " + ED_TEN.en[e].toLowerCase() + g; },
+    dl_title: "DOWNLOAD THE REPORT (PDF)",
+    dl_hint: function (d) { return "The report for " + d + " in all three editions. PDFs open in a new tab and can be saved."; },
+    dl_vi: "Vietnamese edition", dl_en: "English edition", dl_bi: "Bilingual (VI + EN)",
+    dl_sub_vi: "Bản tin tiếng Việt", dl_sub_en: "English briefing", dl_sub_bi: "Both languages",
+    dl_na: "Not available for this day",
+    dl_busy: "Preparing the file…",
+    dl_ok: "✅ The file is opening in a new tab. If nothing happens, check your pop-up blocker.",
+    dl_err: "Could not open the file. Try again or download it directly from the link below.",
+    dl_missing: "No PDF report for this day yet. Reports are generated automatically with each bulletin.",
+    dl_retry: "Try again",
     meta_all: function (n) { return n + (n === 1 ? " item that day" : " items that day"); },
     meta_filtered: function (shown, edName, secName, total) {
       return shown + (shown === 1 ? " item" : " items") + (edName ? " · " + edName + " edition" : "") + (secName ? " · source “" + secName + "”" : "") + " (of " + total + " items that day)";
@@ -552,6 +590,81 @@ function edInfo(date, has) {
   return t("info_all", parts, badges, has.sang && !has.chieu && date === state.days[0]);
 }
 
+/* ---------- Khối tải báo cáo PDF (Việt / Anh / Song ngữ) ----------
+   Đường dẫn lấy từ index.json: state.info[ngày].reports[phiên][ngôn ngữ].
+   Bản tiếng Việt vẫn đọc được từ khóa cũ "pdfs" (tương thích dữ liệu đã phát hành). */
+function pdfCho(date) {
+  const inf = state.info[date] || {};
+  const reports = inf.reports || {};
+  const cu = inf.pdfs || {};
+  const ket_qua = {};
+  const cacPhien = (inf.editions && inf.editions.length ? inf.editions : ["sang", "chieu"])
+    .filter(function (e) { return e === "sang" || e === "chieu"; });
+  const phienMuon = state.ed && cacPhien.indexOf(state.ed) !== -1 ? [state.ed] : cacPhien;
+  ["vi", "en", "bilingual"].forEach(function (lang) {
+    for (let i = 0; i < phienMuon.length; i++) {
+      const e = phienMuon[i];
+      const duongDan = (reports[e] && reports[e][lang]) || (lang === "vi" ? cu[e] : "");
+      if (/^pdf\/[\w.-]+\.pdf$/.test(duongDan || "")) { ket_qua[lang] = { href: duongDan, ed: e }; return; }
+    }
+  });
+  return ket_qua;
+}
+
+const DL_LOAI = [
+  ["vi", "dl_vi", "dl_sub_vi", "🇻🇳"],
+  ["en", "dl_en", "dl_sub_en", "🇬🇧"],
+  ["bilingual", "dl_bi", "dl_sub_bi", "🌐"],
+];
+
+function downloadPanel(date) {
+  const co = pdfCho(date);
+  const cards = DL_LOAI.map(function (d) {
+    const lang = d[0], ten = t(d[1]), phu = t(d[2]);
+    if (!co[lang]) {
+      return '<span class="card na" aria-disabled="true"><span class="flag">' + d[3] + "</span>" +
+             '<span class="nm">' + esc(ten) + "</span><span class=\"sub\">" + esc(t("dl_na")) + "</span></span>";
+    }
+    return '<a class="card" data-pdf="' + esc(co[lang].href) + '" href="' + esc(co[lang].href) +
+           '" target="_blank" rel="noopener"><span class="flag">' + d[3] + "</span>" +
+           '<span class="nm">' + esc(ten) + '</span><span class="sub">' + esc(phu) + "</span></a>";
+  }).join("");
+  return '<div class="dl" id="dl"><h3>' + esc(t("dl_title")) + "</h3>" +
+         '<div class="hint">' + t("dl_hint", esc(fmtDate(date))) + "</div>" +
+         '<div class="grid">' + cards + "</div>" +
+         '<div class="msg" id="dlmsg">' + (Object.keys(co).length ? "" : esc(t("dl_missing"))) + "</div></div>";
+}
+
+/* Bấm tải: hiện trạng thái đang xử lý, chặn bấm lặp, báo lỗi rõ ràng nếu tệp không mở được. */
+function ganSuKienTai(ngay) {
+  const hop = $("dl");
+  if (!hop) return;
+  hop.querySelectorAll("a.card[data-pdf]").forEach(function (a) {
+    a.addEventListener("click", function (ev) {
+      const msg = $("dlmsg");
+      if (a.classList.contains("busy")) { ev.preventDefault(); return; }
+      a.classList.add("busy");
+      if (msg) { msg.className = "msg"; msg.textContent = t("dl_busy"); }
+      // Tải bằng thẻ <a download> của trình duyệt; chỉ báo lỗi khi chắc chắn tệp không tồn tại.
+      fetch(a.getAttribute("data-pdf"), { method: "HEAD", cache: "no-cache" })
+        .then(function (r) {
+          if (r.ok) {
+            if (msg) { msg.className = "msg ok"; msg.textContent = t("dl_ok"); }
+          } else {
+            if (msg) { msg.className = "msg err"; msg.innerHTML = esc(t("dl_err")) + " (" + r.status + ")"; }
+          }
+        })
+        .catch(function () {
+          // Không kiểm tra được (chế độ offline / file://): vẫn để trình duyệt thử tải.
+          if (msg) { msg.className = "msg"; msg.textContent = t("dl_busy"); }
+        })
+        .finally(function () {
+          setTimeout(function () { a.classList.remove("busy"); }, 1200);
+        });
+    });
+  });
+}
+
 /* ---------- Xem 1 ngày ---------- */
 async function renderDay(date) {
   const main = $("main");
@@ -580,16 +693,11 @@ async function renderDay(date) {
   const totalCount = data._n.sang + data._n.chieu;
   const secLabel = state.sec ? (($("sec").selectedOptions[0] || {}).textContent || state.sec) : "";
   const edLabel = state.ed ? edName(state.ed).toLowerCase() : "";
-  const pdfs = (state.info[date] && state.info[date].pdfs) || {};
-  const pdfBtn = ["sang", "chieu"].filter(function (e) { return /^pdf\/[\w.-]+\.pdf$/.test(pdfs[e] || ""); }).map(function (e) {
-    const gio = has[e] && hhmm(has[e].generated_at) ? " " + hhmm(has[e].generated_at) : "";
-    return '<a class="btn" href="' + esc(pdfs[e]) + '" target="_blank" rel="noopener">' + t("pdf", e, gio) + "</a>";
-  }).join("");
   const meta = (state.sec || state.ed) ? t("meta_filtered", shownCount, edLabel, esc(secLabel), totalCount) : t("meta_all", totalCount);
   let html = '<div class="daybar"><h2>' + thu(date) + ", " + fmtDate(date) + "</h2>" +
-             nav(older, t("prev")) + nav(newer, t("next")) + pdfBtn +
+             nav(older, t("prev")) + nav(newer, t("next")) +
              edTabs(date, has, data._n) + '<div class="edinfo">' + edInfo(date, has) + "</div>" +
-             '<div class="meta">' + meta + "</div></div>";
+             '<div class="meta">' + meta + "</div>" + downloadPanel(date) + "</div>";
   if (!secs.length) html += '<div class="state">' + t("empty_day", edLabel, state.sec ? esc(secLabel) : "") + "</div>";
   let group = "";
   secs.forEach(function (s) {
@@ -598,6 +706,7 @@ async function renderDay(date) {
             s.items.map(function (it) { return itemHtml(it, null); }).join("") + "</section>";
   });
   main.innerHTML = html;
+  ganSuKienTai(date);
   renderSide(date);
   window.scrollTo(0, 0);
 }

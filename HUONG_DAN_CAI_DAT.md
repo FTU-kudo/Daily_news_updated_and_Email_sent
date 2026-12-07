@@ -74,3 +74,44 @@ Sau khi chạy thử ổn, **không cần làm gì thêm** — từ ngày mai, h
 - **Chi phí**: GitHub Actions miễn phí cho repo private tới 2.000 phút/tháng — một lượt chạy như này chỉ tốn vài phút, nên dùng hàng ngày là dư dùng.
 - **Nếu repo Public**: secrets vẫn an toàn (GitHub luôn ẩn giá trị secret trong log), nhưng nên để **Private** để bảo vệ code và domain nghiệp vụ.
 - Nếu muốn đổi danh sách khách hàng, chỉ cần sửa secret `RECIPIENT_EMAILS`, không cần sửa code.
+
+---
+
+## Bước 6 — Bản PDF tiếng Anh (và song ngữ) trên trang web
+
+Từ bản cập nhật này, **mỗi lần chạy tự động tạo 3 file PDF**: tiếng Việt, tiếng Anh và song ngữ.
+
+* Tên file khi vừa tạo (thư mục làm việc): `Daily_News_Vietnamese_YYYY-MM-DD_HHMMSS.pdf`,
+  `Daily_News_English_YYYY-MM-DD_HHMMSS.pdf`, `Daily_News_Bilingual_YYYY-MM-DD_HHMMSS.pdf`.
+* Khi lưu vào kho để đăng lên GitHub Pages:
+  * `docs/pdf/YYYY-MM-DD-sang.pdf` / `...-chieu.pdf` — bản tiếng Việt (**giữ nguyên đường dẫn cũ**).
+  * `docs/pdf/YYYY-MM-DD-sang-en.pdf` / `...-en.pdf` — bản tiếng Anh.
+  * `docs/pdf/YYYY-MM-DD-sang-bi.pdf` / `...-bi.pdf` — bản song ngữ (Việt + Anh trong 1 file).
+* `docs/data/index.json` có thêm khóa `reports` để trang web biết ngày nào có bản nào:
+
+  ```json
+  "reports": { "sang": { "vi": "pdf/2026-12-07-sang.pdf",
+                         "en": "pdf/2026-12-07-sang-en.pdf",
+                         "bilingual": "pdf/2026-12-07-sang-bi.pdf" } }
+  ```
+
+* Trên trang web, mỗi ngày có khối **TẢI BÁO CÁO PDF** với 3 nút (Việt / Anh / Song ngữ). Nút nào
+  chưa có file sẽ hiện “Chưa có cho ngày này”.
+
+### Xuất bù bản tiếng Anh cho các ngày cũ
+
+Bản tiếng Anh cần `title_en` / `summary_en` trong kho (`translate_en.py` bổ sung dần mỗi lần chạy).
+Muốn dựng ngay PDF tiếng Anh + song ngữ cho lịch sử đã có:
+
+1. Vào tab **Actions** → chọn workflow **“Xuat bu PDF tieng Anh / song ngu”** → **Run workflow**
+   (có thể nhập khoảng ngày; để trống = toàn bộ). Bước này **không gọi AI**, chỉ đọc dữ liệu có sẵn.
+2. Nếu một ngày còn nhiều tin chưa dịch, chạy workflow **“Dich bu tieng Anh cho tin cu”** trước,
+   sau đó chạy lại workflow xuất bù (hoặc `python main.py --only-pdf --date YYYY-MM-DD --lang en`).
+
+### Kiểm thử trên máy
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q tests/      # kiểm thử PDF, kho lưu trữ, quy trình (không gọi AI/mạng)
+node tests/frontend_test.js     # kiểm thử giao diện tải PDF + đổi ngôn ngữ
+```

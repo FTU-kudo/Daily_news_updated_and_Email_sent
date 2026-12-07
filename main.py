@@ -40,7 +40,9 @@ from google import genai
 from google.genai import types
 from google.genai.errors import APIError
 
-from archive import luu_ban_tin, phien_hien_tai, TEN_PHIEN, _tom_tat_loi_api  # kho lưu trữ bản tin (trang GitHub Pages)
+from archive import (  # kho lưu trữ bản tin (trang GitHub Pages)
+    luu_ban_tin, luu_pdf, xay_lai_index, phien_hien_tai, TEN_PHIEN, _tom_tat_loi_api,
+)
 from translate_en import dich_kho_luu_tru                   # bản dịch tiếng Anh cho trang web
 from tom_tat_lai import chua_tom_tat_kho                    # tự tóm tắt lại các tin bị lỗi trong kho
 
@@ -700,196 +702,106 @@ TRẢ VỀ KẾT QUẢ THEO ĐÚNG CẤU TRÚC JSON SAU:
 
 
 # ======================================================================
-# 5. DỰNG BÁO CÁO HTML -> XUẤT PDF
+# 5. XUẤT BÁO CÁO PDF (tiếng Việt / tiếng Anh / song ngữ)
 # ======================================================================
-def xuat_bao_cao_pdf(df_trong_nuoc, df_cafef, df_cafebiz, df_quoc_te, df_mediastack):
+# Toàn bộ phần dựng báo cáo nằm trong pdf_report.py. Nguồn dữ liệu là KHO LƯU TRỮ
+# (docs/data/YYYY-MM-DD.json) — đúng dữ liệu trang web đang hiển thị, đã gộp tin và
+# đã có bản dịch tiếng Anh (title_en / summary_en).
+def _dong_bo_chuyen_muc_pdf():
+    """Đồng bộ danh sách chuyên mục "chỉ đăng web" của main.py sang pdf_report.
+
+    Nhờ vậy khi cấu hình nguồn tin trong main.py thay đổi, PDF (cả 3 ngôn ngữ) tự động
+    giữ đúng quy ước: chuyên mục mở rộng chỉ hiện trên web, không đưa vào PDF.
+    """
+    import pdf_report
+
+    pdf_report.CHUYEN_MUC_CHI_DANG_WEB = set(CHUYEN_MUC_CHI_DANG_WEB)
+
+
+def xuat_pdf_theo_ngon_ngu(ngay, ngon_ngu, thu_muc_ra=None, gio_chay=None):
+    """Xuất PDF cho một ngày theo ngôn ngữ yêu cầu ('vi' | 'en' | 'bilingual').
+
+    Trả về dict metadata của file PDF, hoặc None nếu ngày đó chưa có dữ liệu.
+    Không bao giờ ném lỗi vì một ngôn ngữ thiếu nội dung: tin chưa dịch chỉ bị bỏ khỏi
+    bản tiếng Anh và được đếm trong metadata.
+    """
+    from pdf_report import tao_bo_pdf, ten_file_pdf
+
+    _dong_bo_chuyen_muc_pdf()
+
+    duong_dan_kho = os.path.join(WORKDIR, "docs", "data", f"{ngay}.json")
+    if not os.path.exists(duong_dan_kho):
+        print(f"  ⚠️ Chưa có dữ liệu ngày {ngay} -> không xuất được PDF {ngon_ngu}.")
+        return None
+    with open(duong_dan_kho, "r", encoding="utf-8") as f:
+        goi = json.load(f)
+
+    thu_muc_ra = thu_muc_ra or WORKDIR
+    gio_chay = gio_chay or pd.Timestamp.now("Asia/Ho_Chi_Minh")
+    # Tên file duy nhất theo từng lần chạy: không bao giờ ghi đè báo cáo đã tạo trước đó.
+    ten = ten_file_pdf(ngon_ngu, gio_chay)
+    print(f"  Đang dựng PDF {ngon_ngu} ({ten})...")
+    meta = tao_bo_pdf(goi, ngon_ngu, thu_muc_ra, tien_to=ten, thoi_diem=gio_chay)[0]
+    print(f"  ✅ PDF {ngon_ngu}: {meta['path']} — {meta['included']} tin"
+          + (f", bỏ qua {meta['skipped']} tin chưa có nội dung phù hợp" if meta["skipped"] else ""))
+    return meta
+
+
+def xuat_bao_cao_pdf(df_trong_nuoc, df_cafef, df_cafebiz, df_quoc_te, df_mediastack,
+                     ngay=None, ngon_ngu=("vi", "en", "bilingual")):
+    """Dựng báo cáo PDF từ KHO LƯU TRỮ của ngày hiện tại.
+
+    Bảng dữ liệu (5 DataFrame) vẫn được nhận vào để tương thích với cách gọi cũ và để
+    biết lần chạy này có tin hay không; nội dung PDF lấy từ kho đã gộp (nguồn duy nhất),
+    nhờ đó bản tiếng Việt và tiếng Anh luôn khớp nhau.
+    """
     print("\n[5/5] Đang dựng báo cáo và xuất PDF...")
-    from weasyprint import HTML
+    gio_chay = pd.Timestamp.now("Asia/Ho_Chi_Minh")
+    ngay = ngay or gio_chay.strftime("%Y-%m-%d")
+    gio_hien_thi_footer = gio_chay.strftime("%H:%M ngày %d/%m/%Y")
 
-    thoi_gian_vn_hien_tai = pd.Timestamp.now("Asia/Ho_Chi_Minh")
-    ngay_xuat_file = thoi_gian_vn_hien_tai.strftime("%d_%m_%Y")
-    gio_phut_giay = thoi_gian_vn_hien_tai.strftime("%H%M%S")
-    gio_hien_thi_footer = thoi_gian_vn_hien_tai.strftime("%H:%M ngày %d/%m/%Y")
-    ten_phien = TEN_PHIEN[phien_hien_tai(thoi_gian_vn_hien_tai)].upper()   # BUỔI SÁNG / BUỔI CHIỀU
+    tat_ca_rong = all(df is None or len(df) == 0
+                      for df in (df_trong_nuoc, df_cafef, df_cafebiz, df_quoc_te, df_mediastack))
+    if tat_ca_rong:
+        print("  ⚠️ Không có tin nào trong lần chạy này -> không xuất PDF.")
+        return {}, gio_hien_thi_footer
 
-    ten_file_pdf = f"Cap_nhat_Tin_tuc_ngay_{ngay_xuat_file}_{gio_phut_giay}.pdf"
-    duong_dan_luu_pdf = os.path.join(WORKDIR, ten_file_pdf)
-
-    css_style = """
-<style>
-    body { font-family: 'Times New Roman', 'Symbola', serif; font-size: 10pt; color: #1e293b; padding: 20px; line-height: 1.4; }
-    h1 { text-align: center; color: #0f172a; border-bottom: 3px solid #1e293b; padding-bottom: 10px; margin-bottom: 10px; font-size: 18pt; font-weight: bold; }
-    .section-header { text-align: center; font-size: 16pt; font-weight: bold; margin-top: 40px; margin-bottom: 20px; padding-bottom: 5px; }
-    .header-trong-nuoc { color: #1e3a8a; border-bottom: 2px dashed #1e3a8a; }
-    .header-quoc-te { color: #0f766e; border-bottom: 2px dashed #0f766e; page-break-before: always; }
-    h2 { font-family: 'Times New Roman', 'Symbola', serif; color: #fff; padding: 8px 15px; border-radius: 4px; margin-top: 30px; margin-bottom: 5px; font-size: 12pt; font-weight: bold; }
-    .bg-trong-nuoc { background-color: #1e3a8a; }
-    .bg-cafef      { background-color: #991b1b; }
-    .bg-cafebiz    { background-color: #c2410c; }
-    .bg-quoc-te    { background-color: #0f766e; }
-    .bg-mediastack { background-color: #4c1d95; }
-    table { width: 100%; border-collapse: separate; border-spacing: 0; margin-top: 10px; border-top: 1px solid #64748b; border-left: 1px solid #64748b; }
-    tbody { break-inside: avoid !important; page-break-inside: avoid !important; }
-    tr, td, th { break-inside: avoid !important; }
-    th { background-color: #f1f5f9; padding: 7px 10px; border-bottom: 1px solid #64748b; border-right: 1px solid #64748b; text-align: center; font-weight: bold; font-size: 10pt; color: #0f172a; }
-    td { padding: 7px 10px; border-bottom: 1px solid #64748b; border-right: 1px solid #64748b; vertical-align: top; text-align: justify; font-size: 10pt; }
-    .col-time { width: 12%; font-weight: bold; text-align: center; }
-    .col-title { width: 33%; font-weight: bold; }
-    .col-summary { width: 55%; }
-    .footer { text-align: right; margin-top: 50px; font-size: 10pt; color: #64748b; font-style: italic; }
-    .phien-ban { text-align: center; font-size: 12pt; font-weight: bold; color: #475569; margin: 4px 0 6px; }
-    @page {
-        margin-bottom: 2cm;
-        @bottom-center {
-            content: "© Bản quyền thuộc về FTU-kudo";
-            font-family: 'Times New Roman', serif;
-            font-size: 8pt;
-            color: #94a3b8;
-        }
-    }
-</style>
-"""
-
-    html_content = f"""
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="UTF-8">
-    {css_style}
-</head>
-<body>
-    <h1>BÁO CÁO PHÂN TÍCH TIN TỨC THỊ TRƯỜNG</h1>
-    <div class="phien-ban">BẢN TIN {ten_phien} · {gio_hien_thi_footer}</div>
-"""
-
-    # PHẦN I: TRONG NƯỚC
-    if not df_trong_nuoc.empty or not df_cafef.empty or not df_cafebiz.empty:
-        html_content += "<div class='section-header header-trong-nuoc'>PHẦN I: THỊ TRƯỜNG TRONG NƯỚC</div>"
-
-    if not df_trong_nuoc.empty:
-        html_content += "<h2 class='bg-trong-nuoc'>ĐIỂM TIN VĨ MÔ & DOANH NGHIỆP</h2>"
-        html_content += "<table><thead><tr><th class='col-time'>Thời gian</th><th class='col-title'>Tiêu đề & Chuyên mục</th><th class='col-summary'>Tóm tắt Insight</th></tr></thead>"
-        for _, row in df_trong_nuoc.iterrows():
-            tieu_de = row.get("Tiêu đề gốc", row.get("Tiêu đề", "Không có tiêu đề"))
-            parts = tieu_de.rsplit(" - ", 1)
-            if len(parts) == 2:
-                tieu_de = f"{parts[0]} - <i><b>{parts[1]}</b></i>"
-
-            tom_tat = row.get("Tóm tắt AI (Đã xác minh)", row.get("Tóm tắt AI", "Không có tóm tắt"))
-            link_goc = row.get("Link", "#")
-
-            chuyen_muc = row.get("Chuyên mục", "")
-          
-            if chuyen_muc == "Kinh tế Vĩ mô":
-                tag_html = f"<div style='background-color: #dcfce3; color: #16a34a; padding: 3px 6px; border-radius: 3px; font-size: 8pt; font-weight: bold; display: inline-block; margin-bottom: 4px;'>{chuyen_muc}</div><br>"
-            elif chuyen_muc == "Tin Cập nhật":
-                tag_html = f"<div style='background-color: #e0e7ff; color: #4f46e5; padding: 3px 6px; border-radius: 3px; font-size: 8pt; font-weight: bold; display: inline-block; margin-bottom: 4px;'>{chuyen_muc}</div><br>"
-            elif chuyen_muc == "Tin Thời sự":
-                tag_html = f"<div style='background-color: #fee2e2; color: #ef4444; padding: 3px 6px; border-radius: 3px; font-size: 8pt; font-weight: bold; display: inline-block; margin-bottom: 4px;'>{chuyen_muc}</div><br>"
-            else:
-                tag_html = ""
-            html_content += f"<tbody><tr><td class='col-time'>{row['Thời gian']}</td><td class='col-title'>{tag_html}<a href='{link_goc}' style='color: inherit; text-decoration: none;'>{tieu_de}</a></td><td class='col-summary'>{tom_tat}</td></tr></tbody>"
-        html_content += "</table>"
-
-    if not df_cafef.empty:
-        html_content += "<h2 class='bg-cafef'>TIMELINE CAFEF: NHỊP ĐẬP THỊ TRƯỜNG</h2>"
-        html_content += "<table><thead><tr><th class='col-time'>Thời gian</th><th class='col-title'>Tiêu đề Bài báo</th><th class='col-summary'>Tóm tắt Insight</th></tr></thead>"
-        for _, row in df_cafef.iterrows():
-            tieu_de = str(row.get("Tiêu đề", row.get("Tiêu đề Bài báo", "Không có tiêu đề")))
-            parts = tieu_de.rsplit(" - ", 1)
-            if len(parts) == 2:
-                tieu_de = f"{parts[0]} - <i><b>{parts[1]}</b></i>"
-
-            tom_tat = str(row.get("Tóm tắt AI", row.get("Tóm tắt (Đã kiểm chứng bởi AI)", "Không có tóm tắt")))
-            link_goc = str(row.get("Link", "#"))
-
-            html_content += f"<tbody><tr><td class='col-time'>{row['Thời gian']}</td><td class='col-title'><a href='{link_goc}' style='color: inherit; text-decoration: none;'>{tieu_de}</a></td><td class='col-summary'>{tom_tat}</td></tr></tbody>"
-        html_content += "</table>"
-
-    if not df_cafebiz.empty:
-        html_content += "<h2 class='bg-cafebiz'>TIMELINE CAFEBIZ: TIN TÀI CHÍNH ĐÃ LỌC</h2>"
-        html_content += "<table><thead><tr><th class='col-time'>Thời gian</th><th class='col-title'>Tiêu đề Bài báo</th><th class='col-summary'>Tóm tắt Insight</th></tr></thead>"
-        for _, row in df_cafebiz.iterrows():
-            tieu_de = str(row.get("Tiêu đề bài báo", row.get("Tiêu đề", "Không có tiêu đề")))
-            parts = tieu_de.rsplit(" - ", 1)
-            if len(parts) == 2:
-                tieu_de = f"{parts[0]} - <i><b>{parts[1]}</b></i>"
-
-            tom_tat = str(
-                row.get("Tóm tắt AI", row.get("Tóm tắt Insight (Bởi AI)", row.get("Tóm tắt nhanh (AI)", "Không có tóm tắt.")))
-            )
-            link_goc = str(row.get("Link", "#"))
-
-            html_content += f"<tbody><tr><td class='col-time'>{row['Thời gian']}</td><td class='col-title'><a href='{link_goc}' style='color: inherit; text-decoration: none;'>{tieu_de}</a></td><td class='col-summary'>{tom_tat}</td></tr></tbody>"
-        html_content += "</table>"
-
-    # PHẦN II: QUỐC TẾ
-    if not df_quoc_te.empty or not df_mediastack.empty:
-        html_content += "<div class='section-header header-quoc-te'>PHẦN II: THỊ TRƯỜNG QUỐC TẾ</div>"
-
-    if not df_quoc_te.empty:
-        html_content += "<h2 class='bg-quoc-te'>ĐIỂM TIN VĨ MÔ TOÀN CẦU</h2>"
-        html_content += "<table><thead><tr><th class='col-time'>Thời gian (Giờ VN)</th><th class='col-title'>Tiêu đề (Gốc) & Chuyên mục</th><th class='col-summary'>Tóm tắt Insight</th></tr></thead>"
-        for _, row in df_quoc_te.iterrows():
-            tieu_de = row.get("Tiêu đề gốc", row.get("Tiêu đề", "Không có tiêu đề"))
-            parts = tieu_de.rsplit(" - ", 1)
-            if len(parts) == 2:
-                tieu_de = f"{parts[0]} - <i><b>{parts[1]}</b></i>"
-
-            tom_tat = row.get("Tóm tắt AI (Đã xác minh)", row.get("Tóm tắt AI", "Không có tóm tắt"))
-            link_goc = row.get("Link", "#")
-
-            chuyen_muc = row.get("Chuyên mục", "")
-            if chuyen_muc == "Tin Nổi Bật Toàn Cầu":
-                tag_html = f"<div style='background-color: #f3e8ff; color: #7e22ce; padding: 3px 6px; border-radius: 3px; font-size: 8pt; font-weight: bold; display: inline-block; margin-bottom: 4px;'>{chuyen_muc}</div><br>"
-            elif chuyen_muc == "Doanh Nghiệp Quốc Tế":
-                tag_html = f"<div style='background-color: #e0f2fe; color: #0369a1; padding: 3px 6px; border-radius: 3px; font-size: 8pt; font-weight: bold; display: inline-block; margin-bottom: 4px;'>{chuyen_muc}</div><br>"
-            elif chuyen_muc == "Vĩ Mô & Phố Wall":
-                tag_html = f"<div style='background-color: #ccfbf1; color: #0f766e; padding: 3px 6px; border-radius: 3px; font-size: 8pt; font-weight: bold; display: inline-block; margin-bottom: 4px;'>{chuyen_muc}</div><br>"
-            else:
-                tag_html = ""
-
-            html_content += f"<tbody><tr><td class='col-time'>{row['Thời gian']}</td><td class='col-title'>{tag_html}<a href='{link_goc}' style='color: inherit; text-decoration: none;'>{tieu_de}</a></td><td class='col-summary'>{tom_tat}</td></tr></tbody>"
-        html_content += "</table>"
-
-    if not df_mediastack.empty:
-        html_content += "<h2 class='bg-mediastack'>DỮ LIỆU TÀI CHÍNH TOÀN CẦU (MEDIASTACK)</h2>"
-        html_content += "<table><thead><tr><th class='col-time'>Thời gian</th><th class='col-title'>Tiêu đề Bài báo</th><th class='col-summary'>Tóm tắt Insight</th></tr></thead>"
-        for _, row in df_mediastack.iterrows():
-            tieu_de = str(row.get("Tiêu đề bài báo", "Không có tiêu đề"))
-            parts = tieu_de.rsplit(" - ", 1)
-            if len(parts) == 2:
-                tieu_de = f"{parts[0]} - <i><b>{parts[1]}</b></i>"
-
-            tom_tat = str(row.get("Tóm tắt AI", row.get("Mô tả", "Không có tóm tắt.")))
-            link_goc = str(row.get("Link", "#"))
-
-            html_content += f"<tbody><tr><td class='col-time'>{row['Thời gian']}</td><td class='col-title'><a href='{link_goc}' style='color: inherit; text-decoration: none;'>{tieu_de}</a></td><td class='col-summary'>{tom_tat}</td></tr></tbody>"
-        html_content += "</table>"
-
-    html_content += f"""
-    <div class="footer">Báo cáo được tổng hợp và xuất tự động vào lúc {gio_hien_thi_footer}</div>
-</body>
-</html>
-"""
-
-    HTML(string=html_content).write_pdf(duong_dan_luu_pdf)
-    print(f"  ✅ Xuất PDF thành công: {duong_dan_luu_pdf}")
-    return duong_dan_luu_pdf, gio_hien_thi_footer
+    ket_qua = {}
+    for lang in ngon_ngu:
+        try:
+            meta = xuat_pdf_theo_ngon_ngu(ngay, lang, gio_chay=gio_chay)
+            if meta:
+                ket_qua[lang] = meta
+        except Exception as e:
+            # Một ngôn ngữ lỗi không được làm mất các bản PDF còn lại
+            print(f"  ❌ Lỗi khi xuất PDF {lang}: {e}")
+    return ket_qua, gio_hien_thi_footer
 
 
 # ======================================================================
 # 6. UPLOAD PDF LÊN GOOGLE DRIVE (Service Account)
 # ======================================================================
-def upload_len_drive(duong_dan_pdf):
+def upload_len_drive(danh_sach_pdf):
+    """Upload MỘT HOẶC NHIỀU file PDF lên Google Drive.
+
+    Lỗi upload (thiếu quyền, mất mạng, hết hạn mức...) chỉ được ghi log: PDF đã tạo và
+    đã lưu vào kho lưu trữ vẫn nguyên vẹn. Trả về số file upload thành công.
+    """
+    if isinstance(danh_sach_pdf, str):
+        danh_sach_pdf = [danh_sach_pdf]
+    danh_sach_pdf = [p for p in danh_sach_pdf if p and os.path.exists(p)]
+    if not danh_sach_pdf:
+        return 0
+
     sa_json = os.environ.get("GDRIVE_SERVICE_ACCOUNT_JSON")
     folder_id = os.environ.get("GDRIVE_FOLDER_ID")
 
     if not sa_json or not folder_id:
         print("\n⚠️ Thiếu GDRIVE_SERVICE_ACCOUNT_JSON hoặc GDRIVE_FOLDER_ID -> Bỏ qua bước lưu Google Drive.")
-        return
+        return 0
 
-    print("\nĐang upload báo cáo lên Google Drive...")
+    print(f"\nĐang upload {len(danh_sach_pdf)} báo cáo lên Google Drive...")
+    so_thanh_cong = 0
     try:
         from google.oauth2 import service_account
         from googleapiclient.discovery import build
@@ -901,23 +813,40 @@ def upload_len_drive(duong_dan_pdf):
         )
         service = build("drive", "v3", credentials=creds)
 
-        file_metadata = {
-            "name": os.path.basename(duong_dan_pdf),
-            "parents": [folder_id],
-        }
-        media = MediaFileUpload(duong_dan_pdf, mimetype="application/pdf")
-        file = service.files().create(body=file_metadata, media_body=media, fields="id, webViewLink").execute()
-        print(f"  ✅ Đã lưu vào Google Drive (file id: {file.get('id')}).")
+        for duong_dan_pdf in danh_sach_pdf:
+            try:
+                file_metadata = {
+                    "name": os.path.basename(duong_dan_pdf),
+                    "parents": [folder_id],
+                }
+                media = MediaFileUpload(duong_dan_pdf, mimetype="application/pdf")
+                file = service.files().create(body=file_metadata, media_body=media,
+                                              fields="id, webViewLink").execute()
+                so_thanh_cong += 1
+                print(f"  ✅ Đã lưu {os.path.basename(duong_dan_pdf)} vào Google Drive (file id: {file.get('id')}).")
+            except Exception as e:
+                print(f"  ❌ Lỗi khi upload {os.path.basename(duong_dan_pdf)} lên Google Drive: {e}")
     except Exception as e:
         print(f"  ❌ Lỗi khi upload Google Drive: {e}")
+    return so_thanh_cong
 
 
 # ======================================================================
 # 7. GỬI EMAIL KÈM PDF CHO KHÁCH HÀNG (Gmail SMTP)
 # ======================================================================
-def gui_email(duong_dan_pdf, gio_hien_thi_footer):
+def gui_email(danh_sach_pdf, gio_hien_thi_footer):
+    """Gửi email báo cáo kèm các file PDF (tiếng Việt / tiếng Anh / song ngữ).
+
+    Lỗi gửi email chỉ được ghi log — không bao giờ làm hỏng việc xuất bản trang web.
+    """
     # ===== CÔNG TẮC: gửi email đang TẠM TẮT =====
     # Toàn bộ code gửi email bên dưới được giữ nguyên để bật lại bất cứ lúc nào.
+    if isinstance(danh_sach_pdf, str):
+        danh_sach_pdf = [danh_sach_pdf]
+    danh_sach_pdf = [p for p in danh_sach_pdf if p and os.path.exists(p)]
+    if not danh_sach_pdf:
+        print("\n⚠️ Không có file PDF nào để gửi kèm.")
+        return
     if not EMAIL_BAT:
         print("\n⏸️ Gửi email đang TẠM TẮT (ENABLE_EMAIL chưa đặt là true) -> bỏ qua bước này.")
         return
@@ -948,12 +877,14 @@ def gui_email(duong_dan_pdf, gio_hien_thi_footer):
         "Trân trọng,\nFTU-kudo."
     )
 
-    mime_type, _ = mimetypes.guess_type(duong_dan_pdf)
-    maintype, subtype = (mime_type or "application/pdf").split("/", 1)
-    with open(duong_dan_pdf, "rb") as f:
-        msg.add_attachment(
-            f.read(), maintype=maintype, subtype=subtype, filename=os.path.basename(duong_dan_pdf)
-        )
+    for duong_dan_pdf in danh_sach_pdf:
+        mime_type, _ = mimetypes.guess_type(duong_dan_pdf)
+        maintype, subtype = (mime_type or "application/pdf").split("/", 1)
+        with open(duong_dan_pdf, "rb") as f:
+            msg.add_attachment(
+                f.read(), maintype=maintype, subtype=subtype, filename=os.path.basename(duong_dan_pdf)
+            )
+    print(f"  Đính kèm: {', '.join(os.path.basename(p) for p in danh_sach_pdf)}")
 
     try:
         with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
@@ -990,41 +921,74 @@ def bo_chuoi_loi_tom_tat(df):
     return df
 
 
-def dang_ban_tin(df_trong_nuoc, df_cafef, df_cafebiz, df_quoc_te, df_mediastack):
-    """Xuất PDF -> lưu vào kho lưu trữ (trang GitHub Pages) -> tự sửa tóm tắt lỗi -> dịch -> gửi email (nếu bật)."""
-    # PDF giữ nguyên như cũ: không đưa các chuyên mục mở rộng (chỉ hiện trên web) vào
-    duong_dan_pdf, gio_hien_thi_footer = xuat_bao_cao_pdf(
-        bo_chuoi_loi_tom_tat(bo_muc_chi_dang_web(df_trong_nuoc)), bo_chuoi_loi_tom_tat(df_cafef), bo_chuoi_loi_tom_tat(df_cafebiz),
-        bo_chuoi_loi_tom_tat(bo_muc_chi_dang_web(df_quoc_te)), bo_chuoi_loi_tom_tat(df_mediastack)
-    )
+def dang_ban_tin(df_trong_nuoc, df_cafef, df_cafebiz, df_quoc_te, df_mediastack,
+                 ngon_ngu_pdf=("vi", "en", "bilingual")):
+    """Quy trình xuất bản một lần chạy:
 
+      1. Gộp tin vào kho lưu trữ (docs/data/YYYY-MM-DD.json)  <- nguồn dữ liệu duy nhất
+      2. Tự tóm tắt lại các tin bị lỗi API của lần chạy trước
+      3. Dịch bổ sung tiếng Anh (title_en / summary_en)
+      4. Xuất PDF tiếng Việt + tiếng Anh + song ngữ TỪ KHO (sau khi đã dịch)
+      5. Lưu 3 file PDF vào docs/pdf/ (mỗi ngôn ngữ một tên riêng)
+      6. (Tùy chọn) Upload Google Drive + gửi email  -> lỗi ở bước này KHÔNG chặn bước 5
+
+    Một nguồn tin lỗi, một lần gọi Gemini lỗi, một file PDF lỗi... đều chỉ được ghi log.
+    """
     loi_kho = None
     try:
         luu_ban_tin(
             df_trong_nuoc, df_cafef, df_cafebiz, df_quoc_te, df_mediastack,
-            duong_dan_pdf=duong_dan_pdf, gio_hien_thi=gio_hien_thi_footer,
+            gio_hien_thi=pd.Timestamp.now("Asia/Ho_Chi_Minh").strftime("%H:%M ngày %d/%m/%Y"),
             gio_mediastack_la_vn=True,      # lay_tin_mediastack() đã đổi sang giờ Việt Nam
         )
     except Exception as e:
         loi_kho = e
         print(f"  ❌ Lỗi khi lưu kho lưu trữ: {e}")
 
-    if loi_kho is None:
-        print("\n[Tự sửa tóm tắt] Đang tóm tắt lại các tin bị lỗi ở lần gọi Gemini trước...")
-        try:
-            chua_tom_tat_kho(goi_gemini)      # không bao giờ làm sập quy trình: lỗi chỉ được ghi log
-        except Exception as e:
-            print(f"  ⚠️ Bỏ qua bước sửa tóm tắt do lỗi: {e}")
-        print("\n[Bản dịch tiếng Anh] Đang dịch các tin chưa có bản tiếng Anh...")
-        try:
-            dich_kho_luu_tru(goi_gemini)      # không bao giờ làm sập quy trình: lỗi chỉ được ghi log
-        except Exception as e:
-            print(f"  ⚠️ Bỏ qua bước dịch tiếng Anh do lỗi: {e}")
-
-    gui_email(duong_dan_pdf, gio_hien_thi_footer)   # tự bỏ qua nếu ENABLE_EMAIL != true
-
     if loi_kho is not None:
-        raise loi_kho   # để GitHub Actions báo đỏ, bạn biết ngay kho lưu trữ hôm nay bị lỗi
+        # Kho lưu trữ là nền của mọi bước sau: không có kho thì không có PDF/web.
+        raise loi_kho
+
+    print("\n[Tự sửa tóm tắt] Đang tóm tắt lại các tin bị lỗi ở lần gọi Gemini trước...")
+    try:
+        chua_tom_tat_kho(goi_gemini)      # không bao giờ làm sập quy trình: lỗi chỉ được ghi log
+    except Exception as e:
+        print(f"  ⚠️ Bỏ qua bước sửa tóm tắt do lỗi: {e}")
+    print("\n[Bản dịch tiếng Anh] Đang dịch các tin chưa có bản tiếng Anh...")
+    try:
+        dich_kho_luu_tru(goi_gemini)      # không bao giờ làm sập quy trình: lỗi chỉ được ghi log
+    except Exception as e:
+        print(f"  ⚠️ Bỏ qua bước dịch tiếng Anh do lỗi: {e}")
+
+    # PDF dựng từ kho SAU khi đã dịch -> bản tiếng Anh có nội dung tiếng Anh mới nhất.
+    pdf_theo_ngon_ngu, gio_hien_thi_footer = xuat_bao_cao_pdf(
+        df_trong_nuoc, df_cafef, df_cafebiz, df_quoc_te, df_mediastack, ngon_ngu=ngon_ngu_pdf
+    )
+
+    # Lưu PDF vào docs/pdf/ + cập nhật index.json (idempotent: chạy lại cùng phiên chỉ ghi đè PDF của phiên đó)
+    if pdf_theo_ngon_ngu:
+        try:
+            ngay = pd.Timestamp.now("Asia/Ho_Chi_Minh").strftime("%Y-%m-%d")
+            for lang, meta in pdf_theo_ngon_ngu.items():
+                luu_pdf(meta["path"], ngay, phien_hien_tai(), lang)
+            xay_lai_index()
+        except Exception as e:
+            # Lỗi lưu PDF không được phá kho dữ liệu đã ghi ở bước 1
+            print(f"  ❌ Lỗi khi lưu PDF vào kho lưu trữ: {e}")
+
+    duong_dan_pdf = [meta["path"] for lang, meta in pdf_theo_ngon_ngu.items() if lang != "bilingual"]
+    if not duong_dan_pdf:
+        duong_dan_pdf = [meta["path"] for meta in pdf_theo_ngon_ngu.values()]
+
+    # Các bước tùy chọn: lỗi ở đây không làm hỏng PDF / trang web đã xuất bản
+    try:
+        upload_len_drive([meta["path"] for meta in pdf_theo_ngon_ngu.values()])
+    except Exception as e:
+        print(f"  ⚠️ Bỏ qua bước upload Google Drive do lỗi: {e}")
+    try:
+        gui_email(duong_dan_pdf, gio_hien_thi_footer)   # tự bỏ qua nếu ENABLE_EMAIL != true
+    except Exception as e:
+        print(f"  ⚠️ Bỏ qua bước gửi email do lỗi: {e}")
 
 
 def main():
@@ -1037,7 +1001,41 @@ def main():
         "--publish", "--send-email", dest="publish", action="store_true",
         help="Đọc lại CSV từ --build, xuất PDF, lưu vào kho lưu trữ web, rồi gửi email (nếu đang bật).",
     )
+    parser.add_argument(
+        "--only-pdf", dest="only_pdf", action="store_true",
+        help="Chỉ xuất lại PDF cho một ngày từ kho lưu trữ (không lấy tin, không gọi AI, không gửi email). "
+             "Dùng khi cần bổ sung bản tiếng Anh / song ngữ cho báo cáo đã có.",
+    )
+    parser.add_argument(
+        "--date", default="", help="Ngày dữ liệu cho --only-pdf (YYYY-MM-DD, mặc định hôm nay).",
+    )
+    parser.add_argument(
+        "--lang", default="vi,en,bilingual",
+        help="Danh sách ngôn ngữ PDF cần xuất cho --only-pdf: vi,en,bilingual (mặc định cả ba).",
+    )
     args = parser.parse_args()
+
+    # Chế độ 3: chỉ xuất lại PDF từ kho (bổ sung báo cáo tiếng Anh cho ngày đã có)
+    if args.only_pdf:
+        from pdf_report import NGON_NGU_HOP_LE
+
+        ngay = args.date or pd.Timestamp.now("Asia/Ho_Chi_Minh").strftime("%Y-%m-%d")
+        ngon_ngu = tuple(x.strip() for x in args.lang.split(",") if x.strip())
+        sai = [x for x in ngon_ngu if x not in NGON_NGU_HOP_LE]
+        if sai or not ngon_ngu:
+            sys.exit(f"❌ --lang không hợp lệ: {args.lang!r}. Chọn trong: {', '.join(NGON_NGU_HOP_LE)}")
+        ket_qua = {}
+        for lang in ngon_ngu:
+            meta = xuat_pdf_theo_ngon_ngu(ngay, lang)
+            if meta:
+                ket_qua[lang] = meta
+        if not ket_qua:
+            sys.exit(f"❌ Không xuất được PDF nào cho ngày {ngay} (chưa có dữ liệu?).")
+        for lang, meta in ket_qua.items():
+            luu_pdf(meta["path"], ngay, phien_hien_tai(), lang)
+        xay_lai_index()
+        print(f"\n🎉 ĐÃ XUẤT LẠI PDF ({', '.join(ket_qua)}) CHO NGÀY {ngay}.")
+        return
 
     # Chế độ 2: đọc lại 5 file CSV đã lưu ở Bước 1 -> xuất PDF -> lưu kho -> (gửi email)
     if args.publish:

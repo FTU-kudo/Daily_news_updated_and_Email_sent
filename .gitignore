@@ -216,3 +216,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ===== Daily News: san pham tam khi chay tay tren may ca nhan =====
+# Các file CSV trung gian do `python main.py --build` sinh ra
+tin_trong_nuoc_rss_chuan.csv
+tin_quoc_te_rss_chuan.csv
+timeline_cafef_loc_tin.csv
+cafebiz_tin_moi.csv
+mediastack_tin_quoc_te.csv
+# PDF xuat ra o thu muc goc khi chay tay (ban chinh thuc nam trong docs/pdf/)
+/Daily_News_*_*.pdf
