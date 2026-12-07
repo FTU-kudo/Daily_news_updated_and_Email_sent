@@ -1,38 +1,243 @@
-# 📰 Daily news updated & Email sent 🚀
+# 📰 Daily News — Báo cáo tin tức thị trường song ngữ (Việt / Anh)
 
-**Daily news updated & Email sent** là một dự án tự động hóa giúp người dùng cập nhật tin tức buổi sáng một cách nhanh chóng, tự động và thông minh. 
+**Daily News** là hệ thống tự động thu thập, tóm tắt bằng AI và xuất bản tin tức tài chính – kinh tế
+hai ngôn ngữ **Việt / Anh**, kèm **ba phiên bản PDF** (tiếng Việt, tiếng Anh, song ngữ) và trang web
+tra cứu toàn bộ lịch sử bản tin.
 
-Hệ thống tự động tổng hợp tin tức từ nhiều nguồn uy tín, sử dụng trí tuệ nhân tạo (AI) để tóm tắt các điểm chính, đóng gói thành một file PDF chuyên nghiệp và tự động gửi trực tiếp đến email của khách hàng vào đúng **8:00 AM mỗi sáng**.
-
----
-
-## 🛠️ Kiến trúc hệ thống (Pipeline)
-
-Quy trình xử lý dữ liệu của dự án được thiết kế theo một pipeline khép kín và tự động hóa hoàn toàn:
-
-1. **Thu thập tin tức (Data Crawling & Ingestion):**
-   * 🇻🇳 **Tiếng Việt:** Thu thập dữ liệu từ *Google News*, *CafeF*, *CafeBiz*.
-   * 🇬🇧 **Tiếng Anh:** Thu thập dữ liệu từ *Google News*, *MediaStack API*.
-2. **Tóm tắt nội dung bằng AI (AI Summarization):**
-   * Sử dụng **Gemini API** tiên tiến để phân tích, lọc bỏ thông tin nhiễu và tóm tắt các bài báo thành những nội dung ngắn gọn, súc tích và dễ nắm bắt nhất.
-3. **Tạo tài liệu (PDF Generation):**
-   * Chuyển đổi toàn bộ nội dung đã tóm tắt thành một file báo cáo PDF đẹp mắt, có bố cục rõ ràng, chuyên nghiệp.
-4. **Phân phối tự động (Email Delivery):**
-   * Kích hoạt hệ thống SMTP tự động gửi email đính kèm file PDF đến danh sách khách hàng vào đúng **8:00 AM**.
+Hệ thống tự chạy 2 lần mỗi ngày (khoảng **7h30** và **16h30**, giờ Việt Nam): lấy tin → tóm tắt AI →
+lưu kho → xuất 3 PDF → cập nhật trang web (GitHub Pages). Email và Google Drive là tùy chọn.
 
 ---
 
-## ✨ Tính năng nổi bật
+## 1. Kiến trúc & luồng dữ liệu
 
-* ⏰ **Đúng giờ & Tự động:** Hoạt động hoàn toàn tự động vào lúc 8 giờ sáng mỗi ngày mà không cần sự can thiệp thủ công.
-* 🌐 **Đa ngôn ngữ & Đa nguồn:** Tổng hợp cả tin tức trong nước và quốc tế từ các nguồn kinh tế, tài chính, xã hội uy tín.
-* 🧠 **Tóm tắt thông minh bởi Gemini:** Sử dụng Gemini để tóm tắt nội dung, giúp người đọc nhanh chóng nắm bắt thông tin.
-* 👆 **Truy cập link đọc báo tức thì:** Link được đính kèm ngay trong phần tiêu đề bài báo, giúp người đọc có thể truy cập ngay lập tức bằng cách nhấn vào tiêu đề.
-* 📄 **Định dạng chuyên nghiệp:** File PDF được thiết kế tối giản, dễ đọc trên cả điện thoại và máy tính.
-* 📩 **Gửi email hàng loạt:** Quản lý danh sách người nhận và gửi email đồng loạt với độ tin cậy cao.
+```
+Nguồn tin                  Xử lý                        Kho (nguồn duy nhất)          Xuất bản
+──────────────────────────────────────────────────────────────────────────────────────────────────
+Google News RSS (VN)  ┐                              ┌─→ docs/data/YYYY-MM-DD.json ─→ trang web (index.html)
+Google News RSS (EN)  ├→ thu thập → gộp → tóm tắt   │   (sections / items,          │   + tìm kiếm lịch sử
+CafeF, CafeBiz        │   Gemini (tiếng Việt)       │    title, summary,            │
+MediaStack (EN)       │                            │    title_en, summary_en)      └─→ PDF tiếng Việt
+Fed, ECB (RSS)        ┘                            │        │                          PDF tiếng Anh
+                                                   │        │                          PDF song ngữ
+                              docs/data/index.json ┘        │                        docs/pdf/YYYY-MM-DD-<phiên>[-en|-bi].pdf
+                                                             ↓
+                                              pdf_report.py đọc KHO → dựng 3 PDF
+```
 
-## 📋 Yêu cầu hệ thống
-* Python 3.8 trở lên
-* Tài khoản và API Key của **Gemini**: 👉 [Google AI Studio](https://aistudio.google.com/api-keys)
-* Tài khoản và API Key của **MediaStack**: 👉 [MediaStack](https://mediastack.com/)
-* Cấu hình SMTP Email (ví dụ: App Password của Gmail)
+Điểm cốt lõi của thiết kế hiện tại: **PDF được dựng từ chính kho dữ liệu mà trang web đang hiển thị**
+(`docs/data/YYYY-MM-DD.json`), không phải từ 5 bảng CSV rời rạc. Nhờ vậy:
+
+* Bản tiếng Việt và bản tiếng Anh luôn khớp nội dung (cùng một kho, cùng một thời điểm).
+* Bản tiếng Anh in `title_en` / `summary_en` do `translate_en.py` tạo ra — **không dịch lại từ PDF tiếng Việt**.
+* Tin thiếu bản dịch chỉ bị bỏ khỏi bản tiếng Anh (và được đếm minh bạch trong metadata), không bao giờ
+  in tiếng Việt vào báo cáo tiếng Anh.
+
+### Các module
+
+| Tệp | Vai trò |
+|---|---|
+| `main.py` | Thu thập tin (Google News, CafeF, CafeBiz, MediaStack, Fed/ECB), gọi Gemini tóm tắt, điều phối quy trình xuất bản |
+| `archive.py` | Kho lưu trữ: gộp tin theo ngày/phiên, `index.json`, lưu PDF theo ngôn ngữ (`docs/pdf/`) |
+| `translate_en.py` | Dịch bổ sung `title_en` / `summary_en` cho kho (chỉ dịch phần còn thiếu, có giới hạn & chống lặp) |
+| `tom_tat_lai.py` | Tự tóm tắt lại các tin bị lỗi API ở lần chạy trước (có giới hạn số lần thử) |
+| **`pdf_report.py`** | **Nguồn duy nhất dựng PDF**: mô hình dữ liệu đa ngữ + 3 chế độ `vi` / `en` / `bilingual` |
+| `dich_bu.py` | Script + workflow chạy tay để dịch bù số lớn tin cũ |
+| `tools/backfill_pdfs.py` | Xuất bù PDF tiếng Anh / song ngữ cho các ngày đã có trong kho |
+| `docs/index.html` | Trang web (GitHub Pages): đọc `data/index.json` + `data/YYYY-MM-DD.json`, chuyển ngôn ngữ, tải 3 bản PDF |
+| `tests/` | Kiểm thử PDF, kho lưu trữ, quy trình, giao diện (không gọi mạng/AI) |
+
+---
+
+## 2. Ba phiên bản PDF
+
+| Phiên bản | Nội dung | Tên file khi tạo | Lưu trong kho |
+|---|---|---|---|
+| Tiếng Việt | Giữ bố cục/report cũ | `Daily_News_Vietnamese_YYYY-MM-DD_HHMMSS.pdf` | `docs/pdf/YYYY-MM-DD-<sang\|chieu>.pdf` |
+| Tiếng Anh | **DAILY GLOBAL NEWS BRIEFING** | `Daily_News_English_YYYY-MM-DD_HHMMSS.pdf` | `docs/pdf/YYYY-MM-DD-<phiên>-en.pdf` |
+| Song ngữ | Phần tiếng Việt + phần tiếng Anh trong **một** file | `Daily_News_Bilingual_YYYY-MM-DD_HHMMSS.pdf` | `docs/pdf/YYYY-MM-DD-<phiên>-bi.pdf` |
+
+Tên file có giờ–phút–giây nên **không bao giờ ghi đè báo cáo cũ**. Đường dẫn PDF tiếng Việt trong
+`docs/pdf/` giữ đúng quy ước cũ (`YYYY-MM-DD-sang.pdf`) để mọi link đã phát hành vẫn dùng được.
+
+### Bố cục bản tiếng Anh (`en`)
+
+1. Bìa: tiêu đề *DAILY GLOBAL NEWS BRIEFING*, phụ đề *Business, Finance, Economics, Markets and
+   International Affairs*, ngày dữ liệu, phiên, số tin, nguồn dữ liệu, mục lục.
+2. **Executive Summary** — số liệu đếm được từ dữ liệu + các tiêu đề đáng chú ý (có link).
+3. **PART 1 · VIETNAM**: *Vietnam macro & corporate news*, *CafeF timeline*, *CafeBiz timeline*.
+4. **PART 2 · INTERNATIONAL**: *Global macro news*, *Global financial data (Mediastack)*.
+5. **Original Article References** — danh sách link gốc bấm được.
+6. **Report Generation Information** — ngày, phiên, ngôn ngữ, số tin, số tin bị bỏ, múi giờ, nguồn.
+
+Mỗi tin gồm: giờ đăng (giờ VN), nhãn chuyên mục (đã dịch nhãn sang tiếng Anh), tiêu đề (link gốc),
+nguồn báo, tóm tắt AI tiếng Anh. Tin chưa có bản dịch **không** xuất hiện trong bản tiếng Anh; số lượng
+bị bỏ được ghi ở bìa và trang thông tin.
+
+### Yêu cầu kỹ thuật đã đáp ứng
+
+* Unicode + dấu tiếng Việt: dùng font Unicode (Times New Roman/DejaVu) — đã kiểm thử bằng cách trích
+  xuất text từ PDF.
+* Bảng không tràn trang, tiêu đề/tóm tắt dài tự xuống dòng; dòng không bị cắt giữa hai trang.
+* Link gốc bấm được (annotation `/URI`).
+* Số trang + header/footer trên mọi trang (trừ bìa).
+* Mọi ngày giờ hiển thị theo `Asia/Ho_Chi_Minh` (GMT+7).
+* Báo cáo lớn (kiểm thử với 300 tin dài) vẫn xuất được, không hỏng bố cục.
+
+### Hai bộ dựng PDF
+
+`pdf_report.py` ưu tiên **WeasyPrint** (HTML/CSS → PDF, dùng trên GitHub Actions). Nếu WeasyPrint không
+khởi động được (máy thiếu `libpango`), hệ thống **tự chuyển sang ReportLab** (thuần Python) để vẫn xuất
+đủ 3 bản PDF — cùng dữ liệu, cùng bố cục tương đương. Lần chuyển đổi được ghi rõ trong log.
+
+---
+
+## 3. Trang web & tải PDF
+
+* Đọc `docs/data/index.json` (danh mục ngày, phiên, danh sách PDF theo ngôn ngữ) và
+  `docs/data/YYYY-MM-DD.json`.
+* Mỗi ngày có khối **TẢI BÁO CÁO PDF / DOWNLOAD THE REPORT (PDF)** với 3 lựa chọn:
+  🇻🇳 Ấn bản tiếng Việt · 🇬🇧 Ấn bản tiếng Anh · 🌐 Song ngữ (Việt + Anh).
+  * Nút tải hiện đúng ngôn ngữ đang xem, có trạng thái "đang chuẩn bị tệp", chặn bấm lặp,
+    báo lỗi rõ ràng, và hiện "Chưa có cho ngày này" nếu ngày đó thiếu bản tương ứng.
+  * Đường dẫn lấy từ `index.json → reports[phiên][ngôn ngữ]`; tự lùi về khóa cũ `pdfs` (tiếng Việt)
+    với dữ liệu lịch sử đã phát hành.
+* Chuyển ngôn ngữ **VI ⇄ EN** đổi cả: tiêu đề trang, nhãn bộ lọc, tiêu đề & tóm tắt tin, nhãn chuyên
+  mục, nhãn chọn phiên, thông báo rỗng/lỗi, và **nhãn nút tải**. Tên riêng, mã cổ phiếu, chỉ số
+  (VN-Index, HOSE…) không bị dịch.
+* Giao diện responsive: khối tải PDF chuyển thành một cột trên điện thoại.
+
+### Thiết kế (bản 12/2026)
+
+* Phong cách **biên tập (editorial)**: nền giấy ấm, chữ serif cho tiêu đề & tóm tắt, chữ sans cho
+  nhãn/điều hướng, nhấn vàng đồng — đồng bộ với bìa PDF.
+* Không tải tài nguyên ngoài (không webfont, không CDN): trang tự chứa trong một tệp
+  `docs/index.html`, chạy được cả khi offline và tải nhanh.
+* Thanh bên (lịch sử bản tin) dính theo cuộn trang, tự đo chiều cao header bằng biến CSS `--hdr`
+  nên không bị che khi header xuống nhiều dòng trên màn hình hẹp.
+* Có **dark mode** theo `prefers-color-scheme`, tôn trọng `prefers-reduced-motion`,
+  focus ring rõ ràng cho bàn phím, contrast chữ ≥ 4.5:1.
+* Bảng tải PDF thu gọn thành lưới 3 thẻ → 1 cột trên điện thoại; phần tử bị vô hiệu hoá dùng
+  `aria-disabled="true"` và không còn là liên kết.
+
+---
+
+## 4. Chạy trên máy cá nhân
+
+```bash
+# 1) Cài đặt
+python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
+pip install -r requirements.txt          # hoặc requirements-dev.txt nếu muốn chạy kiểm thử
+
+# Linux: WeasyPrint cần thư viện hệ thống (nếu thiếu, sẽ tự dùng ReportLab)
+sudo apt-get install -y libpango-1.0-0 libpangoft2-1.0-0 libpangocairo-1.0-0 fonts-symbola
+
+# 2) Biến môi trường (không có khóa nào được ghi trong mã nguồn)
+export GEMINI_API_KEY="..."              # bắt buộc cho bước tóm tắt AI
+export MEDIA_STACK_API_KEY="..."         # tùy chọn (nguồn Mediastack)
+
+# 3) Lấy tin + tóm tắt, KHÔNG xuất PDF/kho/email
+python main.py --build
+
+# 4) Xuất PDF + lưu kho + (email nếu ENABLE_EMAIL=true)
+python main.py --publish
+
+# Hoặc chạy toàn bộ một lần: python main.py
+```
+
+Các chế độ hữu ích khác:
+
+```bash
+# Xuất lại PDF (cả 3 ngôn ngữ) cho một ngày từ kho — không lấy tin, không gọi AI
+python main.py --only-pdf --date 2026-12-07 --lang vi,en,bilingual
+
+# Xuất bù PDF tiếng Anh / song ngữ cho toàn bộ lịch sử
+python tools/backfill_pdfs.py                      # bỏ qua file đã có
+python tools/backfill_pdfs.py --from 2026-12-01 --force
+
+# Dựng một báo cáo trực tiếp bằng CLI của pdf_report
+python pdf_report.py --date 2026-12-07 --lang en --out /tmp/bao_cao_en.pdf
+
+# Xem thử trang web tại địa chỉ http://localhost:8080
+python -m http.server 8080 --directory docs
+```
+
+Ghi chú: `PHIEN=sang|chieu` ép phiên khi chạy thử; `ENABLE_EMAIL=true` mới gửi email
+(mặc định tắt — kiểm thử không bao giờ gửi thư thật).
+
+---
+
+## 5. Kiểm thử
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q tests/          # 53 test: PDF, kho lưu trữ, quy trình, an toàn khóa bí mật
+node tests/frontend_test.js         # 12 test giao diện (cần Node.js >= 18)
+```
+
+* `tests/test_pdf_report.py` — mô hình dữ liệu đa ngữ, tách nội dung vi/en, không in chuỗi lỗi API,
+  thoát HTML, URL không hợp lệ, PDF hợp lệ (magic bytes), dấu tiếng Việt, nội dung tiếng Anh,
+  link bấm được, báo cáo 300 tin, tên file duy nhất, dữ liệu thật trong repo.
+* `tests/test_archive.py` — gộp tin giữa 2 phiên không mất tin, chống trùng link, lưu 3 PDF theo
+  ngôn ngữ, `index.json` (`pdfs` cũ + `reports` mới), công cụ xuất bù.
+* `tests/test_pipeline.py` — chạy `dang_ban_tin()` với AI/mạng/Drive/email được giả lập: đủ 3 PDF và
+  `index.json`; lỗi một ngôn ngữ không mất ngôn ngữ khác; lỗi lưu PDF không phá dữ liệu; lỗi Drive
+  không chặn xuất bản; dịch chỉ dịch phần thiếu, lỗi API không làm hỏng kho; không hardcode khóa.
+* `tests/frontend_test.js` — HTML có khối tải 3 ngôn ngữ, hàm `pdfCho()` chọn đúng file (kể cả lùi về
+  dữ liệu cũ), nhãn đổi theo ngôn ngữ, không có `javascript:` trong link.
+
+Kiểm thử **không** gọi Gemini, không gọi mạng, không gửi email, không tiêu tốn credit API.
+
+---
+
+## 6. Tự động hoá (GitHub Actions)
+
+| Workflow | Kích hoạt | Việc làm |
+|---|---|---|
+| `daily_news.yml` | `workflow_dispatch` (gọi từ cron-job.org lúc 7h30 & 16h30) | Cài đặt → **chạy kiểm thử** → `--build` → `--publish` (3 PDF, kho, email nếu bật) → commit `docs/` → deploy Pages |
+| `dich_bu_tieng_anh.yml` | Chạy tay | Dịch bù số lớn tin cũ (`dich_bu.py`) → commit `docs/data` → deploy Pages |
+| `xuat_bu_pdf.yml` | Chạy tay | Xuất bù PDF tiếng Anh / song ngữ cho khoảng ngày → commit `docs/` → deploy Pages |
+
+Quy tắc chịu lỗi: một nguồn tin lỗi, một lần gọi Gemini lỗi, một ngôn ngữ PDF lỗi, Drive lỗi hay
+email lỗi **chỉ được ghi log** — PDF đã tạo và dữ liệu đã lưu vẫn nguyên vẹn (riêng lỗi ghi kho dữ liệu
+thì job báo đỏ, vì mọi bước sau đều dựa trên kho).
+
+---
+
+## 7. Cấu hình (biến môi trường / GitHub Secrets)
+
+| Tên | Bắt buộc | Dùng cho |
+|---|---|---|
+| `GEMINI_API_KEY` | ✅ | Tóm tắt AI + dịch tiếng Anh |
+| `MEDIA_STACK_API_KEY` | ⬜ | Nguồn tin Mediastack (thiếu thì bỏ qua nguồn này) |
+| `ENABLE_EMAIL` | ⬜ | `"true"` để bật gửi email (mặc định tắt) |
+| `GMAIL_ADDRESS`, `GMAIL_APP_PASSWORD`, `RECIPIENT_EMAILS` | ⬜ | Gửi email (Bcc) kèm PDF |
+| `GDRIVE_SERVICE_ACCOUNT_JSON`, `GDRIVE_FOLDER_ID` | ⬜ | Upload PDF lên Google Drive |
+| `PHIEN` | ⬜ | Ép phiên `sang` / `chieu` khi chạy thử |
+
+Không có khóa/ mật khẩu nào nằm trong mã nguồn; mọi giá trị nhạy cảm đọc từ biến môi trường
+và không được in ra log.
+
+---
+
+## 8. Xử lý sự cố
+
+| Hiện tượng | Nguyên nhân thường gặp | Cách xử lý |
+|---|---|---|
+| Bản tiếng Anh thiếu tin | Tin chưa được dịch (`translate_en.py` chưa chạy tới hoặc hết hạn mức Gemini) | Xem số "bỏ qua" ở bìa PDF; chạy workflow “Dich bu tieng Anh” hoặc `python dich_bu.py`, rồi `python main.py --only-pdf --date YYYY-MM-DD --lang en` |
+| Log báo "WeasyPrint không dùng được" | Máy thiếu `libpango` | Không sao: đã tự dùng ReportLab. Muốn dùng WeasyPrint thì cài `libpango-1.0-0 libpangoft2-1.0-0 libpangocairo-1.0-0` |
+| Nút tải báo "Chưa có cho ngày này" | Ngày đó chưa có PDF cho ngôn ngữ tương ứng | Chạy `python tools/backfill_pdfs.py --from <ngày>` (không gọi AI) |
+| PDF trống | Ngày đó chưa có tin, hoặc tất cả tin đều thiếu bản dịch (bản `en`) | Kiểm tra `docs/data/<ngày>.json`; xem số tin bị bỏ trong log |
+| Trang web không thấy ngày mới | `index.json` chưa cập nhật | `python archive.py --rebuild-index` |
+| Gemini liên tục lỗi 429 | Hết hạn mức | Hệ thống đã có ngân sách chờ + thử lại; tin lỗi được lưu và tự tóm tắt lại ở lần chạy sau |
+
+---
+
+## 9. Yêu cầu hệ thống
+
+* Python 3.8+ (khuyến nghị 3.11), Node.js ≥ 18 (chỉ để chạy kiểm thử giao diện).
+* API key Gemini ([Google AI Studio](https://aistudio.google.com/api-keys)); tùy chọn MediaStack.
+* Cấu hình SMTP Gmail (App Password) nếu dùng email.
+
+Chi tiết cài đặt từng bước (tạo repo, App Password, Service Account, Secrets): xem
+[`HUONG_DAN_CAI_DAT.md`](HUONG_DAN_CAI_DAT.md).

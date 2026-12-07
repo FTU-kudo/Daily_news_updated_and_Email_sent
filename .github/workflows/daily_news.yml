@@ -9,6 +9,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # Moi lan chay xuat 3 bao cao: tieng Viet, tieng Anh, song ngu (xem pdf_report.py).
+  # Ten file: Daily_News_Vietnamese|English|Bilingual_YYYY-MM-DD_HHMMSS.pdf
+  # va luu vao docs/pdf/YYYY-MM-DD-<phien>[-en|-bi].pdf
+
   # ===== CONG TAC GUI EMAIL =====
   # "false" = TAM TAT (hien tai).  Muon gui email lai: doi thanh "true" roi Commit.
   # Khi bat lai, buoc "Cho den 8h00" ben duoi tu dong chay tro lai.
@@ -42,7 +46,10 @@ jobs:
           sudo fc-cache -f -v
 
       - name: Cai dat thu vien Python
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
+
+      - name: Kiem thu (PDF, kho luu tru, quy trinh)
+        run: python -m pytest -q tests/
 
       - name: Buoc 1 - Lay tin, tom tat AI (chua xuat PDF)
         env:
@@ -65,7 +72,7 @@ jobs:
               print('Da qua 8h00 VN (qua trinh chuan bi mat nhieu thoi gian hon du kien) -> gui email ngay.')
           "
 
-      - name: Buoc 3 - Xuat PDF, luu kho luu tru, gui email (neu dang bat)
+      - name: Buoc 3 - Xuat PDF (Viet/Anh/Song ngu), luu kho luu tru, gui email (neu dang bat)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
@@ -93,7 +100,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: bao-cao-tin-tuc
-          path: "*.pdf"
+          path: |
+            *.pdf
+            docs/pdf/*.pdf
           retention-days: 7
 
   deploy-site:

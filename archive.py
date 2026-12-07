@@ -36,8 +36,22 @@ DATA_DIR = os.path.join(DOCS_DIR, "data")
 PDF_DIR = os.path.join(DOCS_DIR, "pdf")
 
 
-def _file_pdf(ngay, ed):
-    return os.path.join(PDF_DIR, f"{ngay}-{ed}.pdf")
+# Hậu tố tên file theo ngôn ngữ. Tiếng Việt KHÔNG có hậu tố để giữ nguyên đường dẫn
+# cũ (docs/pdf/YYYY-MM-DD-sang.pdf) — mọi link PDF đã phát hành vẫn còn dùng được.
+HAU_TO_NGON_NGU = {"vi": "", "en": "-en", "bilingual": "-bi"}
+NGON_NGU_PDF = ("vi", "en", "bilingual")
+
+
+def _file_pdf(ngay, ed, lang="vi"):
+    """Đường dẫn PDF của một ngày + phiên + ngôn ngữ (mặc định: bản tiếng Việt kiểu cũ)."""
+    if lang not in HAU_TO_NGON_NGU:
+        raise ValueError(f"Ngôn ngữ PDF không hỗ trợ: {lang!r}")
+    return os.path.join(PDF_DIR, f"{ngay}-{ed}{HAU_TO_NGON_NGU[lang]}.pdf")
+
+
+def duong_dan_tuong_doi_pdf(ngay, ed, lang="vi"):
+    """Đường dẫn tương đối dùng trong index.json / trang web."""
+    return f"pdf/{ngay}-{ed}{HAU_TO_NGON_NGU[lang]}.pdf"
 
 # (id, nhóm, tên hiển thị) — thứ tự này cũng là thứ tự hiển thị trên web
 CAC_MUC = [
@@ -322,19 +336,44 @@ def xay_lai_index():
         so_tin = sum(len(m.get("items", [])) for m in goi.get("sections", []))
         eds = list((goi.get("editions") or {}).keys()) or [phien_tu_gio(goi.get("generated_at", ""))]
         pdfs = {e: f"pdf/{ngay}-{e}.pdf" for e in THU_TU_PHIEN if os.path.exists(_file_pdf(ngay, e))}
+        # Báo cáo theo ngôn ngữ: {"sang": {"vi": "pdf/...", "en": "pdf/...", "bilingual": "pdf/..."}}
+        reports = {}
+        for e in THU_TU_PHIEN:
+            co = {lg: duong_dan_tuong_doi_pdf(ngay, e, lg) for lg in NGON_NGU_PDF
+                  if os.path.exists(_file_pdf(ngay, e, lg))}
+            if co:
+                reports[e] = co
         cac_ngay.append(
             {
                 "date": ngay,
                 "count": so_tin,
                 "editions": [e for e in THU_TU_PHIEN if e in eds],
                 "generated": goi.get("generated_at", ""),
-                "pdfs": pdfs,
+                "pdfs": pdfs,          # bản tiếng Việt (giữ nguyên khóa cũ cho trang web cũ)
+                "reports": reports,    # đủ 3 ngôn ngữ
             }
         )
     cac_ngay.sort(key=lambda d: d["date"], reverse=True)
     _ghi_json(duong_dan_index, {"days": cac_ngay})
     print(f"  -> index.json: {len(cac_ngay)} ngày.")
     return cac_ngay
+
+
+def luu_pdf(duong_dan_nguon, ngay, ed, lang="vi"):
+    """Chép một file PDF vừa tạo vào docs/pdf/ theo đúng quy ước tên.
+
+    Trả về đường dẫn tuyệt đối trong docs/pdf, hoặc None nếu file nguồn không tồn tại
+    (file PDF lỗi không được phép làm hỏng kho lưu trữ).
+    """
+    if not duong_dan_nguon or not os.path.exists(duong_dan_nguon):
+        print(f"  ⚠️ Không có file PDF ({lang}) để lưu -> bỏ qua.")
+        return None
+    os.makedirs(PDF_DIR, exist_ok=True)
+    dich = _file_pdf(ngay, ed, lang)
+    shutil.copyfile(duong_dan_nguon, dich)
+    print(f"  -> PDF {lang}: {dich}")
+    xay_lai_index()      # để trang web thấy ngay báo cáo mới của ngôn ngữ này
+    return dich
 
 
 def luu_ban_tin(
@@ -348,6 +387,7 @@ def luu_ban_tin(
     ngay=None,
     phien=None,
     gio_mediastack_la_vn=False,
+    pdf_theo_ngon_ngu=None,
 ):
     """Gộp bản tin của lần chạy này vào file của ngày. Trả về đường dẫn file JSON,
     hoặc None nếu lần chạy này không có tin nào (khi đó không đụng gì tới kho).
@@ -392,11 +432,12 @@ def luu_ban_tin(
     _ghi_json(duong_dan_json, goi)
     print(f"  -> {duong_dan_json}: {truoc} tin cũ + {sau - truoc} tin mới = {sau} tin.")
 
-    # PDF của lần chạy này: giữ lại vĩnh viễn, mỗi phiên một file
-    if duong_dan_pdf and os.path.exists(duong_dan_pdf):
-        os.makedirs(PDF_DIR, exist_ok=True)
-        shutil.copyfile(duong_dan_pdf, _file_pdf(ngay, ed))
-        print(f"  -> PDF: {_file_pdf(ngay, ed)}")
+    # PDF của lần chạy này: giữ lại vĩnh viễn, mỗi phiên + mỗi ngôn ngữ một file
+    if pdf_theo_ngon_ngu:
+        for lang, duong_dan in pdf_theo_ngon_ngu.items():
+            luu_pdf(duong_dan, ngay, ed, lang)
+    elif duong_dan_pdf and os.path.exists(duong_dan_pdf):
+        luu_pdf(duong_dan_pdf, ngay, ed, "vi")
 
     xay_lai_index()
     return duong_dan_json
