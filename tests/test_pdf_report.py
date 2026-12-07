@@ -291,3 +291,67 @@ def test_du_lieu_that_trong_repo_van_xuat_duoc(tmp_path):
     # Bản tiếng Anh của dữ liệu thật không đưa tiếng Việt vào (trừ phần từ tiếng Anh gốc)
     bao_cao = pr.du_lieu_bao_cao(goi, "en")
     assert all(not pr.co_tieng_viet(it["title"]) for m in bao_cao["sections"] for it in m["items"])
+
+
+# ----------------------------------------------------------------------
+# Tóm tắt điều hành: tách trong nước / thế giới + lọc tin xã hội
+# ----------------------------------------------------------------------
+def test_loc_tin_xa_hoi_khoi_tom_tat():
+    xa_hoi = [
+        _tin("Người hùng cứu người trước mũi tàu nhận Huân chương Dũng cảm",
+             "Chủ tịch nước tặng Huân chương Dũng cảm.", category="Tin Thời sự"),
+        _tin("Áp thấp nhiệt đới hình thành trên Biển Đông", "Dự báo mưa lớn.", category="Tin Thời sự"),
+        _tin("Hoa hậu đăng quang tại chung kết", "Đêm chung kết hoa hậu.", category="Tin Cập nhật"),
+        _tin("U.S. military executes Fort Hood shooter by firing squad",
+             "The execution took place on Thursday.", category="Tin Nổi Bật Toàn Cầu"),
+        _tin("Chinese chef dies after NYC subway attack", "A 12-year-old was among those hurt.",
+             category="Tin Nổi Bật Toàn Cầu"),
+    ]
+    for it in xa_hoi:
+        assert not pr.tin_phu_hop(it), it["title"]
+    for it in [
+        _tin("Lãi suất điều hành giảm 0,5 điểm phần trăm", "Ngân hàng Nhà nước giảm lãi suất."),
+        # nhãn xã hội nhưng nội dung là tài chính -> vẫn giữ
+        _tin("Cá mập quy mô 22.000 tỷ đồng thua lỗ tháng thứ ba liên tiếp",
+             "Quỹ đầu tư báo lỗ.", category="Tin Cập nhật"),
+        _tin("Bất động sản phía Nam ra sao sau nhịp điều chỉnh",
+             "Thị trường bất động sản.", category="Tin Cập nhật"),
+        _tin("Fed holds rates steady", "The Federal Reserve kept rates unchanged.",
+             category="Tin Nổi Bật Toàn Cầu"),
+    ]:
+        assert pr.tin_phu_hop(it), it["title"]
+
+
+def test_khoa_xa_hoi_khong_bat_oan_ra_sao():
+    """'ra sao', 'làm ăn ra sao' không được coi là từ khóa 'sa' (sa thải)."""
+    assert pr.tin_phu_hop(_tin("DIC Corp làm ăn ra sao sau biến động",
+                               "Doanh nghiệp báo lãi.", category="Tin Cập nhật"))
+
+
+def test_tom_tat_tach_hai_khoi_trong_nuoc_va_the_gioi():
+    goi = kho_mau()
+    goi["sections"][0]["items"].append(
+        _tin("Áp thấp nhiệt đới trên Biển Đông", "Mưa lớn diện rộng.", category="Tin Thời sự",
+             title_en="Tropical depression forms in the East Sea",
+             summary_en="Heavy rain is forecast for coastal provinces."))
+    for lang, nhan in (("vi", ("Tóm tắt tin trong nước", "Tóm tắt tin thế giới", "Đã lọc khỏi phần tóm tắt")),
+                       ("en", ("Domestic news in brief", "World news in brief", "left out of this summary"))):
+        bao_cao = pr.du_lieu_bao_cao(goi, lang)
+        khoi = pr._khoi_tom_tat(bao_cao, lang)          # chỉ khối tóm tắt
+        for cum in nhan:
+            assert cum in khoi, (lang, cum)
+        # tin xã hội bị loại khỏi tóm tắt nhưng vẫn còn trong bảng chi tiết
+        assert "East Sea" not in khoi and "Biển Đông" not in khoi
+        # vẫn còn trong bảng chi tiết (đúng ngôn ngữ của bản báo cáo)
+        assert ("East Sea" if lang == "en" else "Biển Đông") in pr.xay_html(bao_cao, lang)
+    assert pr.du_lieu_bao_cao(goi, "vi")["stats"]["filtered"] == 1
+
+
+def test_pdf_co_tom_tat_hai_khoi(pdf_vi, pdf_en):
+    PdfReader = _thu_cong_cu_pdf()
+    for meta, nhan in ((pdf_vi, ("TÓM TẮT TIN TRONG NƯỚC", "TÓM TẮT TIN THẾ GIỚI")),
+                       (pdf_en, ("DOMESTIC NEWS IN BRIEF", "WORLD NEWS IN BRIEF"))):
+        tat_ca = re.sub(r"\s+", " ", " ".join(p.extract_text() or ""
+                                             for p in PdfReader(meta["path"]).pages)).upper()
+        for cum in nhan:
+            assert cum in tat_ca, cum

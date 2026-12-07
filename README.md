@@ -64,8 +64,15 @@ Tên file có giờ–phút–giây nên **không bao giờ ghi đè báo cáo c
 
 1. **Bìa**: khối thương hiệu *DN · DAILY NEWS*, tiêu đề báo cáo, phụ đề, phiên + ngày dữ liệu, giờ tạo
    (GMT+7), ba ô số liệu (tổng số tin · số chuyên mục · phiên bản), **mục lục** và dòng nguồn dữ liệu.
-2. **Tóm tắt điều hành / Executive Summary** — câu mở đầu chỉ dùng số liệu đếm được từ dữ liệu
-   (số tin, số nguồn, số chuyên mục), danh sách chuyên mục chính, và các **tiêu đề đáng chú ý** (bấm mở bài gốc).
+2. **Tóm tắt điều hành / Executive Summary** — chia **hai khối riêng**: *Tóm tắt tin trong nước*
+   (PHẦN I · TRONG NƯỚC / PART 1 · VIETNAM) và *Tóm tắt tin thế giới* (PHẦN II · QUỐC TẾ /
+   PART 2 · INTERNATIONAL). Mỗi khối có số tin phù hợp, số chuyên mục và 4 **tiêu đề đáng chú ý**
+   (bấm mở bài gốc). Câu mở đầu và các con số đều lấy từ dữ liệu đếm được.
+   Tóm tắt **chỉ dành cho nhà đầu tư**: tin vĩ mô – kinh tế – doanh nghiệp được đẩy lên trước, tin
+   xã hội / hình sự / giải trí / thể thao / thời tiết bị loại khỏi phần tóm tắt (số tin bị loại được
+   ghi ngay dưới câu mở đầu). Bảng chi tiết phía sau **giữ nguyên đủ tin** nhưng cũng xếp tin kinh tế
+   lên đầu mỗi chuyên mục. Quy tắc lọc là thuần từ khóa, tất định, không gọi AI — xem `tin_phu_hop()`
+   và `diem_uu_tien()` trong `pdf_report.py`; trang web dùng bộ quy tắc tương đương (`rankItem()`).
 3. **Các phần** (PHẦN I / PHẦN II, *PART 1 · VIETNAM* / *PART 2 · INTERNATIONAL*) và từng chuyên mục.
 4. **Thông tin tạo báo cáo**: ngày dữ liệu, phiên, ngôn ngữ, giờ tạo, số tin, số tin bị bỏ, múi giờ, nguồn.
 
