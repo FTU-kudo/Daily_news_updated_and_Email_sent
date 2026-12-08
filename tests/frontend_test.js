@@ -669,6 +669,30 @@ test("bố cục 3 cột: sidebar · nội dung · rail, có nhánh thu gọn", 
     "sidebar và rail phải dính khi cuộn");
 });
 
+test("cột phải sticky không được cắt mất hàng PDF cuối (Song ngữ)", () => {
+  // Lỗi người dùng báo: cuộn xuống thì khối "PDF report" đứng yên, hàng Song ngữ nằm ngoài
+  // khung nhìn và không bấm được. Cột sticky nào cao hơn màn hình cũng phải cuộn được bên trong.
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+  const rail = (css.match(/\.rail\s*\{[^}]*\}/) || [""])[0];
+  assert.ok(/position:\s*sticky/.test(rail), "cột phải phải dính khi cuộn");
+  assert.ok(/max-height:\s*calc\(100vh/.test(rail), "cột phải chưa chặn chiều cao theo khung nhìn");
+  assert.ok(/overflow-y:\s*auto/.test(rail), "cột phải cao hơn màn hình nhưng không cuộn được");
+  // card không được co lại trong cột cuộn (nếu co, nút PDF bị ép mất)
+  assert.ok(/\.railcard\s*\{[^}]*flex:\s*0 0 auto/.test(css), "card trong cột phải bị co");
+  // dưới 1280px cột phải thành hàng ngang tĩnh: phải bỏ chặn chiều cao
+  assert.ok(/@media \(max-width: 1279px\)[\s\S]{0,900}\.rail\s*\{[^}]*max-height:\s*none/.test(css),
+    "rail hàng ngang vẫn bị chặn chiều cao");
+  // có bước đánh dấu khi cột thật sự cần cuộn
+  assert.ok(/function danhDauRailCuon/.test(html), "thiếu bước đánh dấu cột cần cuộn");
+  assert.ok(/data-scroll/.test(html), "thiếu trạng thái báo cột đang cuộn");
+  // hàng Song ngữ vẫn phải nằm trong danh sách tải
+  assert.ok(/\[\["vi", "dl_vi"\], \["en", "dl_en"\], \["bilingual", "dl_bi"\]\]/.test(html),
+    "danh sách tải phải còn đủ 3 bản, gồm song ngữ");
+  // chỉ ẩn tiêu đề lặp bên trong cột phải, không ẩn ở chỗ khác
+  assert.ok(!/^\s*\.pdfcard__title\s*\{\s*display:\s*none/m.test(css), "ẩn tiêu đề PDF toàn cục");
+});
+
 test("header gọn: một tầng, search trong header, gom VI/EN/Song ngữ", () => {
   const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
   const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
