@@ -1104,6 +1104,39 @@ test("mọi tệp PDF khai báo trong index.json đều tồn tại (hoặc có 
   assert.deepStrictEqual(thua.slice(0, 5), [], "PDF có trong thư mục nhưng index không nhắc tới");
 });
 
+test("sổ kho lạnh trên đĩa: ngày đã lưu trữ vẫn hiện 3 nút Lưu trữ dù index báo reports rỗng", () => {
+  // Lỗi thật 08/12: docs/data/index.json có những ngày reports: {} (đã dọn PDF) nhưng PDF
+  // vẫn nằm trong kho lạnh. Nếu pdfCard() phụ thuộc reports thì web lại hiện "Not available".
+  const so = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "_pdf_luu_tru.json"), "utf8"));
+  const idx = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "index.json"), "utf8"));
+  const s = dungSandbox();
+  s.setKhoLanh(so.da_luu_tru || {});
+  const thang = Object.keys(so.da_luu_tru || {})[0];
+  if (!thang) return; // kho còn trống thì bỏ qua
+  const ngay = so.da_luu_tru[thang].ngay[0];
+
+  // dựng lại đúng trạng thái index cho ngày đó (reports có thể rỗng)
+  const muc = idx.days.find((d) => d.date === ngay) || { date: ngay, editions: [], reports: {}, pdfs: {} };
+  s.state.info[ngay] = JSON.parse(JSON.stringify(muc));
+
+  const cho = s.pdfCho(ngay);
+  assert.deepStrictEqual(Object.keys(cho).sort(), ["bilingual", "en", "vi"], "thiếu bản PDF từ kho lạnh: " + ngay);
+  Object.values(cho).forEach((x) => assert.ok(/^https:\/\/github\.com\/.+\/releases\/download\/.+\.pdf$/.test(x.href), "link tải sai: " + x.href));
+  const card = s.pdfCard(ngay);
+  assert.ok(!/is-na/.test(card), "vẫn còn ô 'Chưa có bản PDF' cho " + ngay);
+  assert.strictEqual((card.match(/is-archive/g) || []).length, 3, "phải có đủ 3 nút Lưu trữ cho " + ngay);
+});
+
+test("mọi ngày trong sổ kho lạnh đều có mặt trong index.json", () => {
+  // Nếu index.json thiếu ngày thì web không dựng được hàng ngày đó -> không có nút Lưu trữ.
+  const so = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "_pdf_luu_tru.json"), "utf8"));
+  const idx = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "index.json"), "utf8"));
+  const co = new Set(idx.days.map((d) => d.date));
+  const thieu = [];
+  Object.values(so.da_luu_tru || {}).forEach((m) => (m.ngay || []).forEach((d) => { if (!co.has(d)) thieu.push(d); }));
+  assert.deepStrictEqual(thieu, [], "index.json thiếu ngày đã lưu trữ");
+});
+
 test("index.json: mọi ngày đều có tệp dữ liệu tương ứng", () => {
   const idx = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "index.json"), "utf8"));
   idx.days.forEach((d) => assert.ok(fs.existsSync(path.join(DOCS, "data", d.date + ".json")), "thiếu " + d.date + ".json"));
