@@ -467,8 +467,8 @@
   /* ---------- Thanh đầu ngày (gọn, không phải hero) ---------- */
   .dayhead {
     display: block;
-    padding: 0 0 var(--space-3);
-    margin-bottom: var(--space-5);
+    padding: 0 0 var(--space-2);
+    margin-bottom: var(--space-4);
     border-bottom: 1px solid var(--color-border);
   }
   .dayhead__top { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-4); }
@@ -583,52 +583,19 @@
   .segment[aria-disabled="true"] .segment__n { color: var(--color-text-faint); }
   /* Câu dẫn của ngày: một câu liền mạch thay cho các mẩu rời rạc kiểu "Bản sáng cập nhật 10:06 ·
      Bản chiều cập nhật 16:32". Giờ cụ thể vẫn còn, nhưng nằm trong chú thích của từng nút phiên. */
+  /* Câu dẫn nằm NGAY CẠNH ngày (một hàng), để tin đầu tiên hiện ra sớm hơn. */
   .daylead {
-    margin: var(--space-3) 0 0;
-    max-width: 62ch;
+    margin: 0; padding-left: var(--space-3);
+    border-left: 1px solid var(--color-border);
     font-family: var(--font-serif);
-    font-size: var(--text-md); line-height: var(--leading-relaxed);
-    color: var(--color-text-secondary);
+    font-size: var(--text-sm); line-height: var(--leading-normal);
+    color: var(--color-text-muted);
+    min-width: 0;
   }
   .daylead b {
     font-family: var(--font-sans); font-weight: var(--weight-semi);
     color: var(--color-text-primary); font-variant-numeric: tabular-nums;
   }
-  /* Dải dẫn đường: 3 tin đáng chú ý đầu tiên, để người đọc có chỗ bắt đầu */
-  .startpath {
-    margin: 0 0 var(--space-5);
-    padding: var(--space-4) var(--space-5);
-    background: var(--color-surface-alt);
-    border: 1px solid var(--color-border-subtle);
-    border-radius: var(--radius-lg);
-  }
-  .startpath__title {
-    margin: 0 0 var(--space-3);
-    font-family: var(--font-sans);
-    font-size: var(--text-2xs); font-weight: var(--weight-semi);
-    letter-spacing: var(--tracking-caps); text-transform: uppercase;
-    color: var(--color-text-muted);
-  }
-  .startpath__list { margin: 0; padding: 0; list-style: none; counter-reset: sp; }
-  .startpath__list li {
-    position: relative; padding: var(--space-2) 0 var(--space-2) var(--space-5);
-    border-top: 1px solid var(--color-border-subtle);
-    counter-increment: sp;
-  }
-  .startpath__list li:first-child { border-top: 0; padding-top: 0; }
-  .startpath__list li::before {
-    content: counter(sp);
-    position: absolute; left: 0; top: var(--space-2);
-    font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--color-gold);
-  }
-  .startpath__list li:first-child::before { top: 0; }
-  .startpath__list a {
-    display: block;
-    font-family: var(--font-serif); font-size: var(--text-base); font-weight: var(--weight-medium);
-    line-height: 1.4; color: var(--color-text-primary); text-decoration: none;
-  }
-  .startpath__list a:hover { color: var(--color-link); text-decoration: underline; text-underline-offset: 2px; }
-  .startpath__meta { display: block; margin-top: 2px; font-size: var(--text-2xs); color: var(--color-text-faint); }
   /* Thanh tiến độ đọc: cho biết còn bao xa tới hết bản tin */
   .readbar {
     position: fixed; left: 0; right: 0; top: 0; height: 2px;
@@ -1074,6 +1041,7 @@
     main { max-width: none; }
     .rail { flex-direction: column; }
     .dayhead__date { flex-direction: column; align-items: flex-start; gap: 2px; }
+    .daylead { margin-top: var(--space-2); padding-left: 0; border-left: 0; }
 
     /* Sidebar thành drawer: huỷ margin âm của card, giữ bóng drawer */
     .history {
@@ -1417,9 +1385,6 @@ const I18N = {
     lead_filtered: function (shown, total, what) {
       return "Đang lọc theo " + what + ": <b>" + shown + "</b> trong <b>" + total + "</b> tin của ngày.";
     },
-    /* Dải dẫn đường */
-    start_title: "Bắt đầu từ đâu",
-    start_meta: function (n) { return "3 tin đáng chú ý trong " + n + " tin của ngày"; },
     /* Nhãn trạng thái của nút phiên + chú thích đầy đủ khi rê chuột */
     seg_count: function (n) { return n + " tin"; },
     seg_tip: function (ten, n, g) { return ten + " · " + n + " tin" + (g ? " · cập nhật lúc " + g : " · chưa cập nhật"); },
@@ -1553,8 +1518,6 @@ const I18N = {
     lead_filtered: function (shown, total, what) {
       return "Filtered by " + what + ": <b>" + shown + "</b> of <b>" + total + "</b> stories that day.";
     },
-    start_title: "Where to start",
-    start_meta: function (n) { return "3 stories worth your time out of " + n; },
     seg_count: function (n) { return n + (n === 1 ? " story" : " stories"); },
     seg_tip: function (ten, n, g) { return ten + " · " + n + (n === 1 ? " story" : " stories") + (g ? " · updated " + g : " · not published yet"); },
     note_all: "The daily briefing combines both updates — morning and afternoon. Every story is tagged with the edition it came from.",
@@ -2269,7 +2232,7 @@ function regionSwitch(date, dem) {
     "</nav>";
 }
 
-function dayHead(date) {
+function dayHead(date, lead) {
   const idx = state.days.indexOf(date);
   const older = state.days[idx + 1], newer = state.days[idx - 1];
   const navLink = function (d, label, glyph, cls) {
@@ -2285,35 +2248,12 @@ function dayHead(date) {
       '<div class="dayhead__date">' +
         '<span class="eyebrow">' + esc(thu(date)) + "</span>" +
         "<h1>" + esc(title) + "</h1>" +
+        (lead ? '<p class="daylead">' + lead + "</p>" : "") +
       "</div>" +
       '<nav class="daynav" aria-label="' + esc(t("day_prev")) + " / " + esc(t("day_next")) + '">' +
         navLink(older, t("day_prev"), arrowL) + todayBtn + navLink(newer, t("day_next"), arrowR) +
       "</nav>" +
     "</div>";
-}
-
-/* Dải "Bắt đầu từ đâu": ba tin đầu tiên của bản tin (theo thứ tự đã xếp hạng),
-   để người mới mở trang có ngay chỗ bắt đầu thay vì một trang dài không lối vào. */
-function startPath(secs, total) {
-  const lay = [];
-  (secs || []).forEach(function (s) {
-    s.items.forEach(function (it) { if (lay.length < 3) lay.push({ it: it, sec: s }); });
-  });
-  if (lay.length < 2) return "";
-  const dong = lay.map(function (o) {
-    const it = o.it;
-    const nhan = state.lang === "en" ? (it.title_en || it.title) : it.title;
-    const g = gioTin(it);
-    const meta = [it.source, g.gio].filter(Boolean).join(" · ");
-    return "<li>" +
-      '<a href="' + esc(safeUrl(it.link) || "#") + '" target="_blank" rel="noopener noreferrer">' + esc(nhan) + "</a>" +
-      '<span class="startpath__meta">' + esc(meta) + "</span>" +
-    "</li>";
-  }).join("");
-  return '<section class="startpath" aria-label="' + esc(t("start_title")) + '">' +
-      '<h2 class="startpath__title">' + esc(t("start_title")) + " · " + esc(t("start_meta", total)) + "</h2>" +
-      '<ol class="startpath__list">' + dong + "</ol>" +
-    "</section>";
 }
 
 /* Thanh tiến độ đọc: đoạn đã đọc trên tổng chiều dài trang.
@@ -2557,14 +2497,12 @@ async function renderDay(date, keepScroll) {
 
   // Đầu ngày hai cột: cột trái (ngày · số tin · chọn phiên · giờ cập nhật) kết thúc sớm,
   // cột phải giữ phần chú thích và báo cáo PDF nên tin đầu tiên hiện ra ngay.
-  let html = '<div class="dayhead">' + dayHead(date) +
-      (lead ? '<p class="daylead">' + lead + "</p>" : "") +
+  let html = '<div class="dayhead">' + dayHead(date, lead) +
       '<div class="daycontrols">' +
         sessions(date, has, data._n, filtered ? shown : undefined) +
         regionSwitch(date, demKV) +
       "</div>" +
-    "</div>" +
-    startPath(secs, total);
+    "</div>";
 
   if (!secs.length) {
     html += stateBlock({
