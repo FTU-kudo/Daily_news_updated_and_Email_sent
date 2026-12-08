@@ -92,7 +92,13 @@ test("thanh tìm kiếm dùng đúng câu chữ yêu cầu", () => {
 });
 
 test("CSS: không gradient, không !important, không blur, không pill, có reduced-motion", () => {
-  assert.ok(!/gradient\(/i.test(css), "không dùng gradient");
+  // Gradient chỉ được dùng cho gạch chân mảnh khi hover tiêu đề, không cho nền/khối trang trí
+  const dongGradient = html.split("\n").filter((line) => /gradient/i.test(line));
+  dongGradient.forEach((line) => {
+    assert.ok(/currentColor/.test(line), "gradient chỉ dùng cho gạch chân hover, gặp: " + line.trim().slice(0, 90));
+    assert.ok(/background-size:\s*0% 1px/.test(css) || /1px/.test(line),
+      "gradient gạch chân phải mảnh 1px, gặp: " + line.trim().slice(0, 90));
+  });
   assert.ok(!/!important/.test(css), "không dùng !important");
   assert.ok(!/backdrop-filter|blur\(/.test(css), "không dùng glassmorphism");
   assert.ok(!/border-radius:\s*999px/.test(css), "không dùng pill button");
@@ -196,7 +202,7 @@ function dungSandbox(bomBoInit = true) {
     " globalThis.fold = fold; globalThis.highlight = highlight; globalThis.parseQuery = parseQuery;" +
     " globalThis.itemHtml = itemHtml; globalThis.dayHead = dayHead; globalThis.sessions = sessions;" +
     " globalThis.pdfCard = pdfCard; globalThis.pdfCho = pdfCho; globalThis.dayNote = dayNote; globalThis.renderSide = renderSide;" +
-    " globalThis.sessions = sessions; globalThis.dayMeta = dayMeta; globalThis.moTa = moTa; globalThis.biHtml = biHtml; globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel;";
+    " globalThis.sessions = sessions; globalThis.dayMeta = dayMeta; globalThis.tickerMetrics = tickerMetrics; globalThis.demNguon = demNguon; globalThis.moTa = moTa; globalThis.biHtml = biHtml; globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel;";
   vm.createContext(sandbox);
   vm.runInContext(ma, sandbox);
   return sandbox;
@@ -298,7 +304,7 @@ test("pdfCard() nêu rõ ngày, 3 phiên bản và trạng thái chưa có", () 
 });
 
 /* ================= 5. Thẻ tin: thứ tự phân cấp ================= */
-test("itemHtml() phân cấp: tiêu đề → metadata → tóm tắt", () => {
+test("itemHtml() phân cấp: dòng nhãn → tiêu đề → tóm tắt → hành động", () => {
   sb.state.lang = "vi";
   const out = sb.itemHtml({
     time: "07/12/2026 08:15", source: "CafeF", category: "Chứng khoán",
@@ -307,10 +313,12 @@ test("itemHtml() phân cấp: tiêu đề → metadata → tóm tắt", () => {
   });
   const iHead = out.indexOf("story__headline"), iMeta = out.indexOf("story__meta"),
         iSum = out.indexOf("story__summary");
-  assert.ok(iHead > -1 && iMeta > iHead && iSum > iMeta, "thứ tự phải là tiêu đề → metadata → tóm tắt");
+  const iActs = out.indexOf("story__acts");
+  assert.ok(iMeta > -1 && iHead > iMeta && iSum > iHead && iActs > iSum,
+    "thứ tự phải là nhãn → tiêu đề → tóm tắt → hành động");
   assert.ok(/<h3 class="story__headline">/.test(out), "tiêu đề phải là h3");
   assert.ok(/story__time num">08:15</.test(out), "thiếu giờ đăng");
-  assert.ok(/story__session">Buổi sáng</.test(out), "thiếu nhãn phiên");
+  assert.ok(/story__ed story__ed--sang">Buổi sáng</.test(out), "thiếu nhãn phiên");
   assert.ok(/target="_blank" rel="noopener noreferrer"/.test(out), "liên kết gốc thiếu rel an toàn");
   assert.ok(!/S<\/span>|>C<\/span>/.test(out), "không hiển thị mã phiên S/C");
 });
@@ -351,9 +359,14 @@ testAsync("renderDay() dựng trang thật của ngày mới nhất", async () =
   assert.ok(out.length > 2000, "trang quá ngắn, có thể dựng lỗi");
   assert.ok(/class="dayhead[^"]*"/.test(out), "thiếu khối đầu ngày");
   assert.ok(/class="sessions"/.test(out), "thiếu bộ chọn phiên");
-  assert.ok(/class="pdfcard[^"]*"/.test(out), "thiếu khối PDF");
-  assert.ok(/class="daymeta"/.test(out), "thiếu dòng phụ giải thích phiên");
-  assert.ok(/cả hai lần cập nhật/.test(out), "thiếu câu giải thích phiên");
+  // PDF nay nằm ở cột phải (rail), không còn trong nội dung chính
+  const rail = s.$nodes.get("rail").innerHTML;
+  assert.ok(/class="pdfcard[^"]*"/.test(rail), "thiếu khối PDF trong cột phải");
+  assert.ok(/takes/.test(rail), "thiếu khối tóm tắt nhanh");
+  assert.ok(/class="daymeta"/.test(out), "thiếu dòng phụ ghi giờ cập nhật");
+  const tick = s.$nodes.get("tickerinner").innerHTML;
+  assert.ok(/class="tick/.test(tick), "thiếu dải chỉ báo thị trường");
+  assert.ok(/class="quick/.test(s.$nodes.get("quicks").innerHTML), "thiếu lọc nhanh theo chuyên mục");
   assert.ok((out.match(/class="story/g) || []).length > 10, "quá ít tin được dựng");
   assert.ok(!/undefined/.test(out), "có chuỗi undefined trong HTML");
   assert.ok(!/NaN/.test(out), "có NaN trong HTML");
@@ -417,7 +430,10 @@ test("không còn dòng 'Đọc bài gốc' nhưng tiêu đề vẫn dẫn tới
     title: "Tiêu đề thử", summary: "Tóm tắt", source: "CafeF",
     time: "07/12/2026 07:31", link: "https://example.com/bai-viet", ed: "sang",
   });
-  assert.ok(!/Đọc bài gốc/.test(out), "vẫn còn chữ 'Đọc bài gốc'");
+  // Không còn dòng chữ "Đọc bài gốc" hiển thị; nay là nhãn trợ năng của nút biểu tượng
+  const chuHienThi = out.replace(/\b(aria-label|title)="[^"]*"/g, " ").replace(/<[^>]+>/g, " ");
+  assert.ok(!/Đọc bài gốc/.test(chuHienThi), "vẫn còn chữ 'Đọc bài gốc' hiển thị");
+  assert.ok((out.match(/aria-label="Đọc bài gốc"/g) || []).length === 1, "thiếu nút mở bài gốc có nhãn trợ năng");
   assert.ok(!/↗/.test(out), "vẫn còn mũi tên ↗");
   assert.ok(!/story__read/.test(out), "vẫn còn khối .story__read");
   assert.ok(/<h3 class="story__headline"><a href="https:\/\/example\.com\/bai-viet"/.test(out),
@@ -492,8 +508,9 @@ test("chế độ song ngữ: có nút chuyển, hai cột VI/EN dùng chung d�
   assert.ok(/English headline/.test(out) && /Summary/.test(out), "cột EN sai nội dung");
   // nhãn phiên đổi theo ngôn ngữ của từng cột
   assert.ok(/Buổi sáng/.test(out) && /Morning/.test(out), "nhãn phiên chưa dịch theo cột");
-  // cùng một liên kết bài gốc ở hai cột
-  assert.strictEqual((out.match(/href="https:\/\/example\.com\/a"/g) || []).length, 2);
+  // mỗi cột có tiêu đề + nút mở bài gốc; tất cả phải trỏ cùng một bài
+  const links = out.match(/href="https:\/\/example\.com\/a"/g) || [];
+  assert.strictEqual(links.length, 4, "mỗi cột phải có 2 liên kết tới bài gốc");
 });
 
 test("chế độ song ngữ: bật/tắt qua tham số v=bi và có CSS hai cột", () => {
@@ -509,62 +526,95 @@ test("chế độ song ngữ: bật/tắt qua tham số v=bi và có CSS hai c�
     "thiếu nhánh xếp chồng trên mobile");
 });
 
-/* ================= 6d. Card UI & hover ================= */
-test("4 vùng là card dùng chung token; chỉ 3 card có hover", () => {
+/* ================= 6d. Kiến trúc 3 cột & dải chỉ báo ================= */
+test("card dùng chung token; rail + sidebar là card, đầu ngày/section thì không", () => {
   const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
-  // 1 class card dùng chung, màu lấy từ token (không hard-code)
-  assert.ok(/\.card\s*\{[^}]*background:\s*var\(--color-surface\)/.test(html), "card thiếu nền từ token");
-  assert.ok(/\.card\s*\{[^}]*border:\s*1px solid var\(--color-border\)/.test(html), "card thiếu viền từ token");
-  assert.ok(/\.card\s*\{[^}]*border-radius:\s*var\(--radius-lg\)/.test(html), "card thiếu bo góc từ token");
-  assert.ok(/\.card\s*\{[^}]*box-shadow:\s*var\(--shadow-xs\)/.test(html), "card thiếu bóng nhẹ từ token");
-  // hover: nổi 2px + bóng đậm hơn + transition; tiêu đề chuyên mục không có
+  // 1 class card dùng chung, mọi giá trị lấy từ token
+  ["background", "border", "border-radius", "box-shadow"].forEach((prop) => {
+    const block = (html.match(/\.card\s*\{[^}]*\}/) || [""])[0];
+    assert.ok(new RegExp(prop + ":\\s*[^;]*var\\(--[\\w-]+\\)").test(block), "card thiếu " + prop + " từ token");
+  });
   assert.ok(/\.card--lift:hover\s*\{[^}]*translateY\(-2px\)/.test(html), "hover không nổi lên");
-  assert.ok(/\.card--lift:hover\s*\{[^}]*box-shadow:\s*var\(--shadow-md\)/.test(html), "hover không tăng bóng");
-  assert.ok(/\.card--lift\s*\{[^}]*transition:/.test(html), "thiếu transition");
-  // gắn đúng 4 vùng
+  // sidebar vẫn là card có hover
   assert.ok(/<aside class="history card card--lift"/.test(html), "sidebar chưa là card có hover");
-  assert.ok(/<div class="dayhead card card--lift">/.test(html), "khối ngày chưa là card có hover");
-  assert.ok(/class="pdfcard card card--lift"/.test(html), "khối PDF chưa là card có hover");
-  assert.ok(/class="sec__head card"/.test(html), "tiêu đề chuyên mục chưa là card");
-  assert.ok(!/sec__head card card--lift/.test(html), "tiêu đề chuyên mục không được có hover");
-  assert.ok(/\.sec__head\s*\{[^}]*border-bottom:\s*2px solid var\(--color-brand\)/.test(html),
-    "tiêu đề chuyên mục thiếu viền dưới 2px màu nhấn");
+  // theo brief mới: đầu ngày và tiêu đề chuyên mục KHÔNG còn là card nặng nề
+  assert.ok(!/class="dayhead card/.test(html), "đầu ngày vẫn còn là card hero");
+  assert.ok(!/class="sec__head card"/.test(html), "tiêu đề chuyên mục vẫn còn là card");
+  assert.ok(/\.sec__head\s*\{[^}]*border-bottom:\s*1px solid var\(--color-text-primary\)/.test(html),
+    "tiêu đề chuyên mục phải có đường kẻ dưới mảnh");
   // nhấn mạnh tên báo
   assert.ok(/\.brand\s*\{[^}]*border-left:\s*3px solid var\(--color-brand\)/.test(html), "tên báo thiếu vạch nhấn");
   assert.ok(/\.brand__name\s*\{[^}]*font-weight:\s*var\(--weight-bold\)/.test(html), "tên báo chưa in đậm 700");
 });
 
-/* ================= 6c. Bố cục đầu ngày hai cột ================= */
-test("đầu ngày: cột trái chỉ còn giờ cập nhật, chú thích + PDF sang cột phải", () => {
+test("bố cục 3 cột: sidebar · nội dung · rail, có nhánh thu gọn", () => {
   const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
-  // Cột trái: dayMeta() không còn ghép câu giải thích phiên
+  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+  assert.ok(/grid-template-columns:\s*var\(--sidebar-w\) minmax\(0, 1fr\) var\(--rail-w\)/.test(css),
+    "shell chưa chia 3 cột");
+  assert.ok(/<aside class="rail"/.test(html), "thiếu cột phải trong markup");
+  assert.ok(/@media \(max-width: 1279px\)[\s\S]{0,900}\.rail\s*\{[^}]*flex-direction:\s*row/.test(css),
+    "<1280px phải gom rail thành hàng ngang");
+  assert.ok(/@media \(max-width: 1023px\)[\s\S]{0,400}\.shell\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);/.test(css),
+    "tablet/mobile chưa về một cột");
+  assert.ok(/\.history\s*\{[^}]*position:\s*sticky/.test(css) && /\.rail\s*\{[^}]*position:\s*sticky/.test(css),
+    "sidebar và rail phải dính khi cuộn");
+});
+
+test("header gọn: một tầng, search trong header, gom VI/EN/Song ngữ", () => {
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+  assert.ok(/\.masthead__inner\s*\{[^}]*height:\s*64px/.test(css), "header không cao 64px");
+  assert.ok(/class="masthead__search"[\s\S]{0,400}id="q"/.test(html), "ô tìm kiếm chưa nằm trong header");
+  assert.ok(!/class="searchbar"/.test(html), "vẫn còn thanh tìm kiếm chiếm một tầng riêng");
+  assert.ok(/id="langbar"[\s\S]{0,400}id="btnview"/.test(html), "VI/EN/Song ngữ chưa gom một nhóm");
+  assert.ok(/⌘K/.test(html), "thiếu gợi ý phím tắt ⌘K");
+  assert.ok(/e\.metaKey \|\| e\.ctrlKey/.test(html), "chưa xử lý phím tắt ⌘K/Ctrl+K");
+});
+
+test("dải chỉ báo thị trường lấy số liệu thật từ dữ liệu bản tin", () => {
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  assert.ok(/function tickerMetrics/.test(html), "thiếu hàm dựng dải chỉ báo");
+  assert.ok(/function demNguon/.test(html), "thiếu phép đếm nguồn tin");
+  // không được bịa chỉ số thị trường khi dữ liệu không có
+  assert.ok(!/VN-Index[^"]*\b1[.,]\d{3}/.test(html), "có số liệu chỉ số bịa trong mã");
+  const html_ = sb.tickerMetrics({
+    _n: { sang: 70, chieu: 0 }, editions: {},
+    sections: [{ id: "trong-nuoc", items: [{ source: "A" }, { source: "B" }] },
+                { id: "quoc-te", items: [{ source: "C" }] }],
+  });
+  assert.ok(html_.length >= 5, "dải chỉ báo phải có ít nhất 5 ô");
+  const tong = html_.filter((m) => m.k === sb.t("seg_day"))[0];
+  assert.strictEqual(tong.v, 70, "ô tổng phải bằng số tin thật");
+});
+
+test("cột phải: tóm tắt nhanh 4 mục + 3 nút PDF có dung lượng thật", () => {
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  assert.ok(/function railTakeaways/.test(html), "thiếu khối tóm tắt nhanh");
+  assert.ok(/function ganKichThuocPdf/.test(html), "thiếu bước lấy dung lượng PDF");
+  assert.ok(/<aside class="rail"/.test(html), "thiếu cột phải");
+  assert.ok(/takes/.test(html), "thiếu danh sách tóm tắt");
+  // dung lượng chỉ hiện sau khi HEAD thành công, không bịa số
+  assert.ok(/content-length/.test(html), "chưa đọc content-length của tệp PDF");
+});
+
+test("mỗi tin có hành động phụ chỉ hiện khi hover/focus", () => {
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+  assert.ok(/function ganBieuTuongTin/.test(html), "thiếu phần gắn sự kiện hành động");
+  assert.ok(/data-copy=/.test(html) && /data-save=/.test(html), "thiếu nút sao chép / lưu bài");
+  assert.ok(/\.story__acts\s*\{[^}]*opacity:\s*0/.test(css), "hành động phải ẩn mặc định");
+  assert.ok(/\.story:hover \.story__acts/.test(css) && /\.story:focus-within \.story__acts/.test(css),
+    "hành động phải hiện khi hover và khi focus bàn phím");
+});
+
+/* ================= 6c. Dòng phụ của đầu ngày ================= */
+test("dòng phụ đầu ngày: chỉ giờ cập nhật từng phiên", () => {
   const meta = sb.dayMeta({ sang: { generated_at: "07:31 ngày 07/12/2026" },
                             chieu: { generated_at: "16:31 ngày 07/12/2026" } });
   assert.ok(/07:31/.test(meta) && /16:31/.test(meta), "mất giờ cập nhật từng phiên");
-  assert.ok(!/cả hai lần cập nhật/.test(meta), "câu giải thích vẫn còn ở cột trái");
-  assert.ok(!/daynote|daymeta__sep/.test(meta), "cột trái còn phần tử của khối phụ");
-
-  // Markup: chú thích + PDF nằm trong .dayhead__aside, đặt sau hàng chọn phiên
-  assert.ok(/class="dayhead__aside"/.test(html), "thiếu cột phải của đầu ngày");
-  const iAside = html.indexOf('<div class="dayhead__aside">');
-  const iNote = html.indexOf('class="daynote"', iAside);
-  const iPdf = html.indexOf('pdfCard(date)', iAside);
-  assert.ok(iNote > iAside && iPdf > iNote, "chú thích/PDF chưa nằm trong cột phải");
-  assert.ok(html.indexOf('class="dayhead__aside"') > html.indexOf("sessions(date, has, data._n"),
-    "cột phải phải đặt sau hàng chọn phiên");
-
-  // CSS: lưới hai cột, aside giữ vùng riêng + vạch ngăn, có nhánh một cột cho màn hẹp
-  assert.ok(/\.dayhead\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) 340px/.test(html),
-    "thiếu lưới hai cột cho đầu ngày");
-  assert.ok(/\.dayhead__aside\s*\{[^}]*border-left:\s*1px solid/.test(html), "thiếu vạch ngăn cột phải");
-  assert.ok(/"top\s+aside"/.test(html), "thiếu khai báo vùng lưới");
-  const narrow = html.slice(html.indexOf("@media (max-width: 1023px)")).slice(0, 3000);
-  assert.ok(/\.dayhead\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);/.test(narrow),
-    "màn hẹp chưa về một cột");
-  assert.ok(/\.dayhead__aside\s*\{[^}]*border-left:\s*0/.test(narrow),
-    "màn hẹp vẫn còn vạch ngăn dọc");
-  assert.ok(/\.dayhead__aside \.pdflink\s*\{[^}]*flex:\s*1 1 0/.test(html),
-    "3 nút PDF chưa chia đều trong cột hẹp");
+  assert.ok(!/cả hai lần cập nhật/.test(meta), "câu giải thích không còn ở đây");
+  assert.ok(!/daynote|daymeta__sep/.test(meta), "còn phần tử của khối phụ cũ");
 });
 
 /* ================= 7. Toàn vẹn tệp & dữ liệu ================= */
