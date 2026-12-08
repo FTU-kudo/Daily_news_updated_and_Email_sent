@@ -877,6 +877,32 @@ test("các mã màu của brief được khai báo thành token, không rải tr
   });
 });
 
+/* ================= 6e. Chip lọc: không làm trang nhảy khi đổi phiên ================= */
+test("chọn phiên không sinh chip 'Phiên cập nhật' (tránh trang nhảy)", () => {
+  const s2 = dungSandbox();
+  s2.state.ed = "sang"; s2.state.sec = ""; s2.location.hash = "#d=2026-12-08&e=sang";
+  s2.renderChips();
+  assert.strictEqual(s2.$nodes.get("chips").innerHTML, "", "phiên đang chọn không được hiện thành chip");
+  assert.strictEqual(s2.$nodes.get("filtercount").textContent, "0");
+  assert.strictEqual(s2.$nodes.get("filtercount").hidden, true, "huy hiệu bộ lọc phải ẩn khi không có chip");
+});
+
+test("bộ lọc chuyên mục và từ khóa vẫn hiện chip như trước", () => {
+  const s2 = dungSandbox();
+  s2.state.ed = "sang"; s2.state.sec = "quoc-te";
+  s2.location.hash = "#d=2026-12-08&e=sang&s=quoc-te&q=lai%20suat";
+  s2.renderChips();
+  const html2 = s2.$nodes.get("chips").innerHTML;
+  assert.strictEqual((html2.match(/class="chip"/g) || []).length, 2, "phải có chip nguồn + chip từ khóa: " + html2);
+  assert.ok(/data-chip="sec"/.test(html2) && /data-chip="q"/.test(html2));
+  assert.ok(!/data-chip="ed"/.test(html2), "không còn chip phiên");
+  assert.strictEqual(s2.$nodes.get("filtercount").textContent, "2");
+});
+
+test("CSS: thanh chip tự ẩn khi rỗng", () => {
+  assert.ok(/\.chipsbar:not\(:has\(\.chip\)\)\s*\{\s*display:\s*none/.test(css), "thiếu quy tắc ẩn thanh chip rỗng");
+});
+
 /* ================= 7. Toàn vẹn tệp & dữ liệu ================= */
 test("index.json: ngày mới nhất có đủ vi/en/bilingual", () => {
   const idx = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "index.json"), "utf8"));
