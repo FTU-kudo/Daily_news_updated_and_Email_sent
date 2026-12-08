@@ -116,7 +116,7 @@ khởi động được (máy thiếu `libpango`), hệ thống **tự chuyển 
   mục, nhãn phiên, thông báo rỗng/lỗi, và **nhãn nút tải**. Tên riêng, mã cổ phiếu, chỉ số
   (VN-Index, HOSE…) không bị dịch.
 
-### Thiết kế (bản 12/2026 — *Quiet Intelligence / Editorial Briefing*)
+### Thiết kế (bản 12/2026, tinh chỉnh vòng 13 — *Quiet Intelligence / Editorial Briefing*)
 
 Hướng thiết kế: **nội dung dẫn dắt, công cụ lùi lại**. Giao diện là một mặt báo tài chính, không phải
 bảng điều khiển quản trị.
@@ -126,14 +126,22 @@ bảng điều khiển quản trị.
   ← `07/12/2026` →. Không còn khối xanh đậm, không còn 7–8 control hiện thường trực.
 * **Bộ lọc nâng cao trong popover** (nguồn, phiên, khoảng ngày, phân biệt dấu): mở bằng nút *Bộ lọc*,
   đóng bằng `Esc`, bấm ra ngoài hoặc nút *Áp dụng*.
-* **Thanh bên là timeline biên tập**: ngày cỡ 14 px + thứ màu dịu + số tin dạng text nhẹ. Không còn
-  badge `S` / `C`; ngày có bản dịch tiếng Anh/PDF được đánh dấu bằng một chấm nhỏ. Ngày đang xem dùng
-  nền tonal nhẹ + vạch nhấn 2 px bên trái.
+* **Thanh bên là timeline biên tập**: ngày cỡ 14 px + thứ màu dịu + số tin dạng text nhẹ. Mỗi ngày có
+  hai nhãn phiên thu nhỏ đặt trước số tin (vòng 13 đưa trở lại theo yêu cầu): `S` / `C` ở bản
+  tiếng Việt, `M` / `A` ở bản tiếng Anh, kèm tooltip “Đã có / Chưa có tin buổi sáng (chiều)”. Nhãn
+  **bật** khi phiên đó thật sự có tin trong ngày (đọc `ed_counts` của `index.json`), **mờ + viền nét
+  đứt** khi chưa có — không suy diễn dữ liệu. Ngày có bản dịch tiếng Anh/PDF được đánh dấu bằng một
+  chấm nhỏ. Ngày đang xem dùng nền tonal nhẹ + vạch nhấn 2 px bên trái.
 * **Hero ngày**: ngày tháng là headline (serif, 26–32 px), nhãn *BẢN TIN THỊ TRƯỜNG* là eyebrow nhỏ;
   ba phiên *Cả ngày / Sáng / Chiều* là segmented summary dạng text + số liệu tabular, không phải ba card.
-* **News item**: `giờ (mono) · nguồn · chuyên mục · phiên` ở dòng metadata 11 px → **headline serif
-  16 px** → summary 13 px màu dịu (tối đa ~68 ký tự/dòng). Không viền card; phân tách bằng đường kẻ
-  1 px rất nhạt + hover nền `--color-surface`. Nhãn chuyên mục là text uppercase nhẹ, không badge nền đậm.
+  Cùng hàng đó, bên phải là **bộ chuyển khu vực** *Tất cả / Trong nước / Quốc tế* (`?r=dom|intl`) kèm số
+  tin từng khu vực; bộ lọc trong popover *Lọc tin* có đúng ba lựa chọn ấy và luôn đồng bộ hai chiều.
+* **News item**: `chuyên mục · nguồn · giờ · phiên` ở dòng metadata 11 px → **headline serif 19 px /
+  700 / 1.4 cho mọi tin** (không còn tin đầu to hơn) → summary 14 px màu dịu. Mỗi tin là một **thẻ
+  trắng** (`--color-surface`, viền 1 px `#E2E8F0`, bo 8 px, đệm 20 px, cách nhau 16 px); hover 200 ms:
+  viền `#CBD5E1`, đổ bóng `0 4px 12px rgba(15,23,42,.05)`, nổi 1 px; tiêu đề đổi màu nhấn + gạch chân.
+* **Tiêu đề chuyên mục**: 25 px / 700, eyebrow in hoa (`TRONG NƯỚC` / `DOMESTIC`), đường kẻ 2 px dưới
+  cả hàng, nhãn đếm `35 tin` bên phải.
 * **Design tokens**: mọi màu / cỡ chữ / khoảng cách / bo góc / bóng đổ nằm trong
   `docs/design-tokens.css`; **không còn `style="..."` inline hay mã màu hard-code** trong component.
   Button & input bo 6 px, card/modal 12 px, không dùng pill button cho action.
@@ -200,8 +208,8 @@ Ghi chú: `PHIEN=sang|chieu` ép phiên khi chạy thử; `ENABLE_EMAIL=true` m�
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q tests/          # 53 test: PDF, kho lưu trữ, quy trình, an toàn khóa bí mật
-node tests/frontend_test.js         # 15 test giao diện (cần Node.js >= 18)
+python -m pytest -q tests/          # 61 test: PDF, kho lưu trữ, quy trình, an toàn khóa bí mật
+node tests/frontend_test.js         # 62 test giao diện (cần Node.js >= 18)
 ```
 
 * `tests/test_pdf_report.py` — mô hình dữ liệu đa ngữ, tách nội dung vi/en, không in chuỗi lỗi API,
@@ -213,7 +221,10 @@ node tests/frontend_test.js         # 15 test giao diện (cần Node.js >= 18)
   `index.json`; lỗi một ngôn ngữ không mất ngôn ngữ khác; lỗi lưu PDF không phá dữ liệu; lỗi Drive
   không chặn xuất bản; dịch chỉ dịch phần thiếu, lỗi API không làm hỏng kho; không hardcode khóa.
 * `tests/frontend_test.js` — HTML có khối tải 3 ngôn ngữ, hàm `pdfCho()` chọn đúng file (kể cả lùi về
-  dữ liệu cũ), nhãn đổi theo ngôn ngữ, không có `javascript:` trong link.
+  dữ liệu cũ), nhãn đổi theo ngôn ngữ, không có `javascript:` trong link; thêm bộ kiểm thử vòng 13:
+  quy mô đầu trang, thẻ tin + tiêu đề đồng nhất 19 px, hover 200 ms, tiêu đề chuyên mục 25 px + kẻ 2 px,
+  `khuVucSection()` / `demKhuVuc()` / `regionHref()` / `regionSwitch()`, đồng bộ bộ lọc khu vực,
+  `ed_counts` khớp dữ liệu thật, nhãn S/C ↔ M/A và màu token.
 
 Kiểm thử **không** gọi Gemini, không gọi mạng, không gửi email, không tiêu tốn credit API.
 
