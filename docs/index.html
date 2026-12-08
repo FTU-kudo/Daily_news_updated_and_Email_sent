@@ -891,8 +891,28 @@
   /* Tiêu đề khối đã là "PDF report" nên bỏ dòng lặp bên trong, nhường chỗ cho 3 nút tải */
   .rail .pdfcard__icon, .rail .pdfcard__title { display: none; }
   .rail .pdfcard__text { flex-direction: column; align-items: flex-start; gap: 2px; }
-  .rail .pdfcard__actions { margin: 0; flex-direction: column; flex: 0 0 auto; }
-  .rail .pdflink { justify-content: space-between; flex: 0 0 auto; height: 32px; }
+  .rail .pdfcard__actions { margin: 0; flex-direction: column; flex: 0 0 auto; gap: 0; }
+  /* Mỗi hàng tải là MỘT lưới 3 cột: nhãn | mã ngôn ngữ + dung lượng | nút tải.
+     Dùng chung một lưới cho mọi hàng nên ba cột luôn thẳng đều, không lệch theo độ dài chữ
+     (Vietnamese/English/Bilingual khác nhau, có bản có dung lượng, bản lưu trữ thì không). */
+  .rail .pdflink {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center; column-gap: var(--space-3);
+    width: 100%; height: 36px; padding: 0;
+    background: none; border: 0; border-radius: 0;
+    text-align: left;
+  }
+  .rail .pdflink + .pdflink { border-top: 1px solid var(--color-border-subtle); }
+  .rail .pdflink:hover { background: var(--color-surface-alt); }
+  .rail .pdflink .pdfcard__meta {
+    display: inline-flex; align-items: baseline; gap: var(--space-2);
+    font-variant-numeric: tabular-nums; min-width: 0;
+  }
+  .rail .pdflink .code { flex: 0 0 auto; }
+  .rail .pdfcard__size { flex: 0 0 auto; min-width: 4.4em; text-align: right;
+    font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--color-text-faint); }
+  .rail .pdflink svg { justify-self: end; }
+  .rail .pdflink .pdfcard__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* ---------- Lọc nhanh theo chuyên mục (sidebar) ---------- */
   .quicks { display: flex; flex-direction: column; margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--color-border-subtle); }
@@ -2201,19 +2221,25 @@ function pdfCard(date) {
     const lang = d[0], label = t(d[1]);
     if (!co[lang]) {
       // Ngày cũ chưa lưu trữ: nói rõ là "dựng theo yêu cầu", không để cảm giác trang hỏng
-      return '<span class="pdflink is-na" title="' + esc(label + " · " + t("dl_na")) + '">' + esc(label) +
-        '<span class="code">' + esc(t("dl_na")) + "</span></span>";
+      return '<span class="pdflink is-na" title="' + esc(label + " · " + t("dl_na")) + '">' +
+        '<span class="pdfcard__label">' + esc(label) + "</span>" +
+        '<span class="pdfcard__meta"><span class="code">' + esc(t("dl_na")) + '</span>' +
+          '<span class="pdfcard__size" aria-hidden="true"></span></span></span>';
     }
     if (co[lang].khoLanh) {
       // PDF đã chuyển sang kho lưu trữ: link vẫn tải được, chỉ khác là tải từ Release
       return '<a class="pdflink is-archive" data-pdf="' + esc(co[lang].href) + '" href="' + esc(co[lang].href) +
         '" target="_blank" rel="noopener" title="' + esc(label) + " · " + esc(t("dl_archive_hint", fmtDate(date))) + '">' +
-        esc(label) + '<span class="code">' + esc(t("dl_archive")) + "</span>" +
+        '<span class="pdfcard__label">' + esc(label) + "</span>" +
+        '<span class="pdfcard__meta"><span class="code">' + esc(t("dl_archive")) + '</span>' +
+          '<span class="pdfcard__size" aria-hidden="true"></span></span>' +
         '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg></a>';
     }
     return '<a class="pdflink" data-pdf="' + esc(co[lang].href) + '" href="' + esc(co[lang].href) +
       '" target="_blank" rel="noopener" title="' + esc(label) + " · " + esc(t("pdf_sub", fmtDate(date))) + '">' +
-      esc(label) + '<span class="code">' + codes[lang] + '</span><span class="pdflink__size" data-size="' + esc(co[lang].href) + '"></span>' +
+      '<span class="pdfcard__label">' + esc(label) + "</span>" +
+      '<span class="pdfcard__meta"><span class="code">' + esc(codes[lang]) + '</span>' +
+        '<span class="pdfcard__size" data-size="' + esc(co[lang].href) + '"></span></span>' +
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg></a>';
   }).join("");
   return '<div class="pdfcard card card--lift" id="dl">' +
