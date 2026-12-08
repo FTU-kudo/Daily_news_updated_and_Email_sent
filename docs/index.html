@@ -791,23 +791,38 @@
   .act[data-done] { color: var(--color-success); }
 
   /* ---------- Chế độ song ngữ: VI trái · EN phải ---------- */
+  /* Khung .story--bi chỉ còn là lưới: nền/viền chuyển xuống từng cột, nên hai cột là hai thẻ
+     CÙNG CHIỀU CAO, không còn cột dài cột ngắn. */
   .story--bi {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 0 var(--space-8);
-    align-items: start;
+    gap: var(--space-4);
+    align-items: stretch;
+    padding: 0; background: none; border: 0; border-radius: 0;
+    transition: none;
+    margin-bottom: var(--space-4);
   }
+  .story--bi:hover { border: 0; box-shadow: none; transform: none; }
   .story--bi > .story__col { min-width: 0; }
-  /* Cột tiếng Anh có vạch ngăn rất nhẹ, không phải khung */
-  .story--bi > .story__col--en { border-left: 1px solid var(--color-border-subtle); padding-left: var(--space-8); }
-  /* Bài con bên trong cột: bỏ padding/nhịp của .story cha để hai cột thẳng hàng */
-  .story--bi .story { padding: 0; }
-  .story--bi .story + .story { padding-top: 0; }
+  /* Mỗi cột là một thẻ riêng: nền trắng, viền mảnh, bo góc như tin thường */
+  .story--bi > .story__col { display: flex; flex-direction: column; }
+  .story--bi > .story__col > .story {
+    flex: 1 1 auto; display: flex; flex-direction: column;
+    margin: 0; padding: var(--space-4) var(--space-5);
+  }
   .story--bi .story__summary { font-size: var(--text-base); max-width: none; }
-  /* Cột tiếng Anh nhẹ hơn một bậc để mắt bám cột tiếng Việt trước */
-  /* Hai cột cùng chừa sẵn chỗ cho 2 dòng nhãn (chuyên mục · nguồn · giờ · phiên), nên tiêu đề hai
-     bên luôn bắt đầu ở CÙNG một đường kẻ ngang — kể cả khi nhãn tiếng Anh dài hơn và xuống 2 dòng. */
+  /* Hai cột được neo theo TỪNG DÒNG, không chỉ dòng đầu:
+       1. nhãn  — hai cột cùng chừa chỗ cho 2 dòng nhãn, nên nhãn tiếng Anh dài (nguồn + giờ + phiên)
+          có rớt xuống dòng thứ hai thì tiêu đề vẫn bắt đầu ở cùng một đường kẻ;
+       2. tiêu đề — cùng chừa chỗ cho số dòng tiêu đề LỚN NHẤT của hai cột, nên tiêu đề bên ngắn
+          không bị ngắn hơn bên dài;
+       3. tóm tắt — nằm ngay dưới tiêu đề ở cả hai bên;
+       4. hàng nút  — luôn dồn xuống đáy thẻ (margin-top: auto), thẳng hàng ở hai cột.
+     Nhãn xuống 2 dòng vẫn an toàn: khi đó hàng nút co lại một chút, không đẩy tiêu đề lệch. */
   .story--bi .story__meta { min-height: calc(2 * var(--text-xs) * 1.55); align-content: flex-start; }
+  /* Tiêu đề ngắn được kéo cao bằng tiêu đề dài bên kia -> tóm tắt hai bên cùng một đường kẻ */
+  .story--bi > .story__col .story__headline { min-height: calc(var(--bi-head-lines, 1) * 1em * 1.4); }
+  .story--bi > .story__col .story__acts { margin-top: auto; }
   .story--bi > .story__col--en .story__headline { color: var(--color-text-primary); }
   .story--bi > .story__col--en .story__summary { color: var(--color-text-muted); }
 
@@ -1027,12 +1042,9 @@
     .sessions { gap: var(--space-5); }
     .session__value { font-size: var(--text-md); }
     /* Song ngữ: xếp chồng, mỗi khối có nhãn ngôn ngữ thay cho vạch dọc */
-    .story--bi { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    .story--bi > .story__col--en {
-      border-left: 0; padding-left: 0;
-      margin-top: var(--space-4); padding-top: var(--space-4);
-      border-top: 1px solid var(--color-border-subtle);
-    }
+    /* Mobile: hai thẻ xếp dọc, cách nhau một nhịp — nhãn "EN" đánh dấu cột tiếng Anh */
+    .story--bi { grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+    .story--bi > .story__col--en { margin-top: 0; padding-top: 0; border-top: 0; }
     .story--bi > .story__col--en::before {
       content: "EN"; display: block;
       margin-bottom: var(--space-2);
@@ -1996,7 +2008,11 @@ function itemHtml(it, hl, opts) {
    Dùng CÙNG dữ liệu (it.title / it.title_en), không nhân đôi JSON. */
 function biHtml(it, hl, opts) {
   const lead = opts && opts.lead;
-  return '<article class="story story--bi' + (lead ? " story--lead" : "") + '">' +
+  // Số dòng tiêu đề lớn nhất của hai cột (ước lượng theo bề ngang thật của cột) — CSS dùng con số
+  // này để kéo tiêu đề bên ngắn cao bằng bên dài, nhờ đó TÓM TẮT và HÀNG NÚT hai bên thẳng hàng.
+  const dong = Math.max(1, Math.min(4, Math.max(uocDong(it.title), uocDong(it.title_en || it.title))));
+  return '<article class="story story--bi' + (lead ? " story--lead" : "") + '"' +
+             ' style="--bi-head-lines: ' + dong + '">' +
       '<div class="story__col story__col--vi" lang="vi">' +
         itemHtml(it, hl, { lang: "vi", lead: lead }) +
       "</div>" +
@@ -2004,6 +2020,19 @@ function biHtml(it, hl, opts) {
         itemHtml(it, hl, { lang: "en", lead: lead }) +
       "</div>" +
     "</article>";
+}
+
+/* Ước lượng số dòng của một tiêu đề 19px trong cột song ngữ.
+   Cột rộng cỡ 34 ký tự ở màn 1280px và ~40 ký tự khi cửa sổ rộng ra; tiêu đề tiếng Việt nhiều dấu
+   nên tính 1,05 ký tự cho mỗi "ô" để không đo thiếu. Chỉ dùng để chọn chiều cao tối thiểu —
+   sai lệch nhỏ không ảnh hưởng, vì CSS chỉ lấy số lớn hơn giữa hai cột. */
+const BI_CO_TIEU_DE = 34;
+function uocDong(t) {
+  const chuoi = String(t || "").replace(/<[^>]+>/g, "").trim();
+  if (!chuoi) return 1;
+  const oChu = chuoi.length * 1.05;
+  const dong = Math.ceil(oChu / BI_CO_TIEU_DE);
+  return Math.max(1, Math.min(4, dong));
 }
 
 /* Chọn cách dựng một tin theo chế độ đang bật */

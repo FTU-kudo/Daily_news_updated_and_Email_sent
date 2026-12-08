@@ -208,7 +208,7 @@ function dungSandbox(bomBoInit = true) {
     " globalThis.itemHtml = itemHtml; globalThis.dayHead = dayHead; globalThis.sessions = sessions;" +
     " globalThis.pdfCard = pdfCard; globalThis.pdfCho = pdfCho; globalThis.dayNote = dayNote; globalThis.renderSide = renderSide;" +
     " globalThis.sessions = sessions; globalThis.dayMeta = dayMeta; globalThis.tickerMetrics = tickerMetrics; globalThis.demNguon = demNguon; globalThis.moTa = moTa; globalThis.biHtml = biHtml; globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel; globalThis.khuVucSection = khuVucSection; globalThis.demKhuVuc = demKhuVuc; globalThis.regionHref = regionHref; globalThis.dayHref = dayHref; globalThis.regionSwitch = regionSwitch; globalThis.getParams = getParams;" +
-    " globalThis.canhBaoCu = canhBaoCu; globalThis.NGAY_CU_SAU_GIO = NGAY_CU_SAU_GIO;";
+    " globalThis.canhBaoCu = canhBaoCu; globalThis.NGAY_CU_SAU_GIO = NGAY_CU_SAU_GIO; globalThis.uocDong = uocDong;";
   vm.createContext(sandbox);
   vm.runInContext(ma, sandbox);
   return sandbox;
@@ -563,9 +563,30 @@ test("chế độ song ngữ: bật/tắt qua tham số v=bi và có CSS hai c�
   assert.ok(/state\.view === "bilingual" \? "&v=bi"/.test(html), "link chưa giữ chế độ xem");
   // CSS: lưới hai cột, có nhánh xếp chồng cho màn hẹp
   assert.ok(/\.story--bi\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\);/.test(html), "thiếu lưới hai cột");
-  assert.ok(/\.story__col--en\s*\{[^}]*border-left/.test(html), "thiếu vạch ngăn cột EN");
+  // Mỗi cột là một thẻ riêng cùng chiều cao (không còn một khung chung với cột dài/cột ngắn)
+  assert.ok(/\.story--bi > \.story__col > \.story \{[^}]*flex: 1 1 auto/.test(css),
+    "mỗi cột phải là một thẻ co giãn hết chiều cao");
+  assert.ok(/\.story--bi \{[^}]*align-items: stretch/.test(css), "hai cột phải cùng chiều cao");
   assert.ok(/@media \(max-width: 767px\)[\s\S]{0,6000}\.story--bi\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\);/.test(html),
     "thiếu nhánh xếp chồng trên mobile");
+});
+
+test("song ngữ: tiêu đề ngắn được kéo cao bằng tiêu đề dài (tóm tắt thẳng hàng)", () => {
+  const ngan = { title: "Tin ngắn", title_en: "Short", summary: "A", summary_en: "B",
+                 link: "https://example.com/a", source: "VnExpress", category: "trong-nuoc" };
+  const dai = { title: "Mục lục Nghiên cứu Kinh tế - Tài chính Online số 1201, tháng 12/2026",
+                title_en: "Table of Contents - Online Economic and Financial Research No. 1201, December 2026",
+                summary: "A", summary_en: "B", link: "https://example.com/b",
+                source: "VnExpress", category: "trong-nuoc" };
+
+  const a = sb.biHtml(ngan, null, {}), b = sb.biHtml(dai, null, {});
+  assert.ok(/--bi-head-lines: [1-4]/.test(a), "thiếu biến đếm số dòng tiêu đề");
+  const dem = (h) => Number(/--bi-head-lines: (\d+)/.exec(h)[1]);
+  assert.ok(dem(b) > dem(a), "tiêu đề dài phải cho số dòng lớn hơn tiêu đề ngắn");
+  // số dòng luôn là số nguyên 1..4 để CSS tính chiều cao tối thiểu
+  [dem(a), dem(b)].forEach((n) => assert.ok(Number.isInteger(n) && n >= 1 && n <= 4, "số dòng ngoài khoảng 1..4"));
+  assert.strictEqual(sb.uocDong(""), 1, "tiêu đề rỗng phải là 1 dòng");
+  assert.strictEqual(sb.uocDong("Một tiêu đề rất rất dài ".repeat(6)), 4, "phải chặn trên 4 dòng");
 });
 
 /* ================= 6d. Kiến trúc 3 cột & dải chỉ báo ================= */
@@ -985,8 +1006,15 @@ test("chế độ song ngữ: hai cột neo tiêu đề vào cùng một đườ
   const m = /\.story--bi \.story__meta\s*\{([^}]*)\}/.exec(css);
   assert.ok(m, "thiếu quy tắc nhãn cho chế độ song ngữ");
   assert.ok(/min-height:\s*calc\(\s*2 \* var\(--text-xs\)/.test(m[1]),
-    "khối nhãn phải chừa sẵn 2 dòng để tiêu đề hai cột thẳng hàng");
+    "khối nhãn phải chừa sẵn 2 dòng để tiêu đề hai cột cùng bắt đầu");
   assert.ok(/align-content:\s*flex-start/.test(m[1]), "nhãn phải dồn lên đầu khối");
+
+  // Tiêu đề ngắn được kéo cao bằng tiêu đề dài -> tóm tắt thẳng hàng
+  assert.ok(/\.story__headline\s*\{[^}]*min-height:\s*calc\(var\(--bi-head-lines, 1\)/.test(css),
+    "tiêu đề phải cao bằng tiêu đề dài nhất của cặp");
+  // Hàng nút luôn ở đáy thẻ -> hai cột không lệch nhau ở cuối
+  assert.ok(/\.story__col \.story__acts\s*\{\s*margin-top:\s*auto/.test(css),
+    "hàng nút phải dồn xuống đáy thẻ");
 });
 
 test("không in lặp dòng nhóm chuyên mục trong nội dung", () => {
