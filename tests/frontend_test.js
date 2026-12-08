@@ -839,7 +839,8 @@ test("nhãn S/C đổi sang M/A khi xem tiếng Anh", () => {
 
 test("nhãn S/C dùng màu theo token, không viết mã màu trực tiếp", () => {
   const on = /\.edbadge\.is-on\s*\{([^}]*)\}/.exec(css);
-  const off = /\.edbadge\s*\{([^}]*)\}/.exec(css);
+  // quy tắc gốc: bắt đầu dòng bằng chính .edbadge (bỏ qua biến thể .history__legend .edbadge)
+  const off = /(?:^|\n)\s*\.edbadge\s*\{([^}]*)\}/.exec(css);
   assert.ok(on && off, "thiếu khai báo .edbadge");
   assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(on[1]), "nhãn bật không được viết màu trực tiếp");
   assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(off[1]), "nhãn mờ không được viết màu trực tiếp");
@@ -901,6 +902,30 @@ test("bộ lọc chuyên mục và từ khóa vẫn hiện chip như trước", 
 
 test("CSS: thanh chip tự ẩn khi rỗng", () => {
   assert.ok(/\.chipsbar:not\(:has\(\.chip\)\)\s*\{\s*display:\s*none/.test(css), "thiếu quy tắc ẩn thanh chip rỗng");
+});
+
+/* ================= 6f. Sidebar: chú giải nhãn phiên không xuống dòng ================= */
+test("chú giải S/C nằm dưới tiêu đề sidebar, ép một dòng", () => {
+  const head = /<div class="history__head">([\s\S]*?)<\/div>\s*<div class="history__list"/.exec(html);
+  assert.ok(head, "thiếu khối đầu sidebar");
+  assert.ok(/<div class="history__titles">[\s\S]*history__title[\s\S]*history__legend[\s\S]*<\/div>/.test(head[1]),
+    "tiêu đề và chú giải phải nằm trong cùng một khối xếp dọc");
+  const lg = /\.history__legend\s*\{([^}]*)\}/.exec(css);
+  assert.ok(lg, "thiếu .history__legend");
+  assert.ok(/white-space:\s*nowrap/.test(lg[1]), "chú giải phải ép một dòng");
+  assert.ok(/display:\s*flex/.test(lg[1]), "chú giải phải xếp hàng ngang");
+  assert.ok(/\.history__title\s*\{[^}]*white-space:\s*nowrap/.test(css), "tiêu đề sidebar không được tự xuống dòng");
+});
+
+test("chú giải đổi đúng nhãn khi sang tiếng Anh", () => {
+  assert.strictEqual(sb.I18N.vi.archive_ed_legend, "S sáng · C chiều");
+  assert.strictEqual(sb.I18N.en.archive_ed_legend, "M morning · A afternoon");
+  assert.ok(/data-i18n="archive_ed_legend"/.test(html), "chú giải phải dịch được");
+});
+
+test("không in lặp dòng nhóm chuyên mục trong nội dung", () => {
+  assert.ok(!/html \+= '<div class="group">'/.test(script), "không được sinh dòng nhóm lặp lại eyebrow");
+  assert.ok(/class="sec__eyebrow"/.test(script), "eyebrow của từng chuyên mục vẫn phải còn");
 });
 
 /* ================= 7. Toàn vẹn tệp & dữ liệu ================= */
