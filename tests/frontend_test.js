@@ -410,8 +410,11 @@ testAsync("renderDay() dựng trang thật của ngày mới nhất", async () =
   assert.ok(/class="tick/.test(tick), "thiếu dải chỉ báo thị trường");
   assert.ok(/class="quick/.test(s.$nodes.get("quicks").innerHTML), "thiếu lọc nhanh theo chuyên mục");
   assert.ok((out.match(/class="story/g) || []).length > 10, "quá ít tin được dựng");
-  assert.ok(!/undefined/.test(out), "có chuỗi undefined trong HTML");
-  assert.ok(!/NaN/.test(out), "có NaN trong HTML");
+  // Chỉ soi phần CHỮ hiển thị: link Google News thật có thể chứa chuỗi "NaN"/"undefined"
+  // trong mã base64 (đã gặp với bản tin 08/12 chiều), không phải lỗi dựng trang.
+  const chu = out.replace(/href="[^"]*"/g, "").replace(/src="[^"]*"/g, "").replace(/data-[a-z-]+="[^"]*"/g, "");
+  assert.ok(!/undefined/.test(chu), "có chuỗi undefined trong nội dung hiển thị");
+  assert.ok(!/NaN/.test(chu), "có NaN trong nội dung hiển thị");
   assert.ok(!/<script/i.test(out), "không được chèn script từ dữ liệu");
   const side = s.$nodes.get("sidelist").innerHTML;
   assert.ok(/class="month"/.test(side) && /class="dayrow/.test(side), "lịch sử chưa dựng đúng");
@@ -665,32 +668,46 @@ test("bố cục 3 cột: sidebar · nội dung · rail, có nhánh thu gọn", 
     "<1280px phải gom rail thành hàng ngang");
   assert.ok(/@media \(max-width: 1023px\)[\s\S]{0,400}\.shell\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\);/.test(css),
     "tablet/mobile chưa về một cột");
-  assert.ok(/\.history\s*\{[^}]*position:\s*sticky/.test(css) && /\.rail\s*\{[^}]*position:\s*sticky/.test(css),
-    "sidebar và rail phải dính khi cuộn");
+  assert.ok(/\.history\s*\{[^}]*position:\s*sticky/.test(css), "sidebar phải dính khi cuộn");
+  // Cột phải KHÔNG ghim và KHÔNG cuộn riêng: chỉ một thanh trượt của trang, và mọi nút
+  // tải (kể cả Song ngữ) đều cuộn tới được. Xem test "một thanh trượt" bên dưới.
+  const railCss = (css.match(/\.rail\s*\{[^}]*\}/) || [""])[0];
+  assert.ok(!/position:\s*sticky/.test(railCss), "cột phải không được ghim khi cuộn nữa");
+  assert.ok(!/overflow-y:\s*(auto|scroll)/.test(railCss), "cột phải không được có thanh trượt riêng");
 });
 
-test("cột phải sticky không được cắt mất hàng PDF cuối (Song ngữ)", () => {
-  // Lỗi người dùng báo: cuộn xuống thì khối "PDF report" đứng yên, hàng Song ngữ nằm ngoài
-  // khung nhìn và không bấm được. Cột sticky nào cao hơn màn hình cũng phải cuộn được bên trong.
+test("chỉ MỘT thanh trượt: cột phải không được cuộn riêng", () => {
+  // Lỗi người dùng báo: sau khi sửa "cột phải bị cắt", trang hiện 2 thanh trượt
+  // (một của trang, một của cột phải) — rối mắt. Cột phải phải trôi theo trang.
   const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
   const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
   const rail = (css.match(/\.rail\s*\{[^}]*\}/) || [""])[0];
-  assert.ok(/position:\s*sticky/.test(rail), "cột phải phải dính khi cuộn");
-  assert.ok(/max-height:\s*calc\(100vh/.test(rail), "cột phải chưa chặn chiều cao theo khung nhìn");
-  assert.ok(/overflow-y:\s*auto/.test(rail), "cột phải cao hơn màn hình nhưng không cuộn được");
-  // card không được co lại trong cột cuộn (nếu co, nút PDF bị ép mất)
-  assert.ok(/\.railcard\s*\{[^}]*flex:\s*0 0 auto/.test(css), "card trong cột phải bị co");
-  // dưới 1280px cột phải thành hàng ngang tĩnh: phải bỏ chặn chiều cao
-  assert.ok(/@media \(max-width: 1279px\)[\s\S]{0,900}\.rail\s*\{[^}]*max-height:\s*none/.test(css),
-    "rail hàng ngang vẫn bị chặn chiều cao");
-  // có bước đánh dấu khi cột thật sự cần cuộn
-  assert.ok(/function danhDauRailCuon/.test(html), "thiếu bước đánh dấu cột cần cuộn");
-  assert.ok(/data-scroll/.test(html), "thiếu trạng thái báo cột đang cuộn");
-  // hàng Song ngữ vẫn phải nằm trong danh sách tải
+  assert.ok(/position:\s*static/.test(rail), "cột phải phải trôi theo trang (position: static)");
+  assert.ok(!/overflow/.test(rail), "cột phải không được tự cuộn (sinh thanh trượt thứ hai)");
+  assert.ok(!/max-height/.test(rail), "cột phải không được chặn chiều cao");
+  // không còn phần JS đo chiều cao / gắn tabindex cho cột phải
+  assert.ok(!/danhDauRailCuon/.test(html), "còn sót phần đo chiều cao cột phải");
+  assert.ok(!/data-scroll/.test(html), "còn sót trạng thái cuộn riêng của cột phải");
+  // vẫn phải cuộn tới được cả 3 nút tải (gồm Song ngữ) vì trang cuộn bình thường
   assert.ok(/\[\["vi", "dl_vi"\], \["en", "dl_en"\], \["bilingual", "dl_bi"\]\]/.test(html),
     "danh sách tải phải còn đủ 3 bản, gồm song ngữ");
-  // chỉ ẩn tiêu đề lặp bên trong cột phải, không ẩn ở chỗ khác
-  assert.ok(!/^\s*\.pdfcard__title\s*\{\s*display:\s*none/m.test(css), "ẩn tiêu đề PDF toàn cục");
+});
+
+test("không phần tử nào khác tự cuộn dọc trên desktop", () => {
+  // Chỉ sidebar (danh sách ngày) và vùng kết quả tìm kiếm được cuộn riêng — có chủ đích,
+  // vì chúng là danh sách dài trong khung cố định. Ngoài ra không được có thanh trượt nào.
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+  const desktop = css.slice(0, css.indexOf("@media"));
+  const tuCuon = [];
+  const re = /([^{}]+)\{([^}]*)\}/g;
+  let m;
+  while ((m = re.exec(desktop))) {
+    const chon = m[1].trim().split("\n").pop().trim();
+    if (/overflow-y:\s*(auto|scroll)/.test(m[2])) tuCuon.push(chon);
+  }
+  tuCuon.forEach((chon) =>
+    assert.ok(/history__list|search|results|prog|\.chipsbar/.test(chon), "phần tử tự cuộn ngoài ý muốn: " + chon));
 });
 
 test("header gọn: một tầng, search trong header, gom VI/EN/Song ngữ", () => {
