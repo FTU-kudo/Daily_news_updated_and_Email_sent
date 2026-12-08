@@ -2347,7 +2347,8 @@ function renderChips() {
   const box = $("chips");
   if (!box) return;
   const items = [];
-  if (state.ed) items.push({ kind: "ed", label: t("lbl_ed") + ": " + edName(state.ed) });
+  // Phiên đang chọn KHÔNG hiện thành chip: nó đã có segmented control ngay dưới đầu ngày,
+  // và thanh chip xuất hiện/ biến mất làm cả trang nhảy lên xuống mỗi lần đổi phiên.
   if (state.sec) items.push({ kind: "sec", label: t("lbl_source") + ": " + secLabel(state.sec) });
   const p = getParams();
   if (p.get("q")) items.push({ kind: "q", label: "“" + p.get("q") + "”" });
@@ -2363,7 +2364,6 @@ function renderChips() {
       const kind = b.getAttribute("data-chip");
       const np = getParams();
       if (kind === "q") { np.delete("q"); $("q").value = ""; }
-      if (kind === "ed") { np.delete("e"); $("ed").value = ""; }
       if (kind === "sec") { np.delete("s"); $("sec").value = ""; }
       go(np);
     });
