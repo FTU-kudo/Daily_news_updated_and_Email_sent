@@ -115,8 +115,11 @@ test("CSS: không gradient, không !important, không blur, không pill, có red
   assert.ok(/prefers-color-scheme: dark/.test(tokens), "tokens thiếu dark mode");
 });
 
-test("không còn mã phiên S/C hay class cũ (dlbar, .seg, .item)", () => {
+test("không còn class cũ (dlbar, .seg, .item); nhãn phiên chỉ còn dạng S/C trong lịch sử", () => {
   assert.ok(!/class="dlbar"|\.seg\b|class="item"/.test(html), "còn markup phiên bản cũ");
+  // Vòng 13 đưa nhãn S/C trở lại đúng một nơi: lịch sử bản tin
+  const ngoai = html.replace(/<details class="month"[\s\S]*?<\/aside>/, "");
+  assert.ok(!/>S<\/span>|>C<\/span>/.test(ngoai), "nhãn S/C không được xuất hiện ngoài lịch sử bản tin");
   assert.ok(!/data-lang="en">EN<\/button>\s*<button[^>]*>S</.test(html));
 });
 
@@ -180,7 +183,8 @@ function dungSandbox(bomBoInit = true) {
   const sandbox = {
     console,
     document: {
-      documentElement: { lang: "", style: { setProperty() {} }, offsetHeight: 0 },
+      documentElement: { lang: "", style: { setProperty() {} }, offsetHeight: 0,
+        classList: { add() {}, remove() {}, toggle() {}, contains: () => false } },
       title: "",
       getElementById: getEl,
       querySelectorAll: () => [],
@@ -202,7 +206,7 @@ function dungSandbox(bomBoInit = true) {
     " globalThis.fold = fold; globalThis.highlight = highlight; globalThis.parseQuery = parseQuery;" +
     " globalThis.itemHtml = itemHtml; globalThis.dayHead = dayHead; globalThis.sessions = sessions;" +
     " globalThis.pdfCard = pdfCard; globalThis.pdfCho = pdfCho; globalThis.dayNote = dayNote; globalThis.renderSide = renderSide;" +
-    " globalThis.sessions = sessions; globalThis.dayMeta = dayMeta; globalThis.tickerMetrics = tickerMetrics; globalThis.demNguon = demNguon; globalThis.moTa = moTa; globalThis.biHtml = biHtml; globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel;";
+    " globalThis.sessions = sessions; globalThis.dayMeta = dayMeta; globalThis.tickerMetrics = tickerMetrics; globalThis.demNguon = demNguon; globalThis.moTa = moTa; globalThis.biHtml = biHtml; globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel; globalThis.khuVucSection = khuVucSection; globalThis.demKhuVuc = demKhuVuc; globalThis.regionHref = regionHref; globalThis.dayHref = dayHref; globalThis.regionSwitch = regionSwitch; globalThis.getParams = getParams;";
   vm.createContext(sandbox);
   vm.runInContext(ma, sandbox);
   return sandbox;
@@ -615,6 +619,262 @@ test("dòng phụ đầu ngày: chỉ giờ cập nhật từng phiên", () => {
   assert.ok(/07:31/.test(meta) && /16:31/.test(meta), "mất giờ cập nhật từng phiên");
   assert.ok(!/cả hai lần cập nhật/.test(meta), "câu giải thích không còn ở đây");
   assert.ok(!/daynote|daymeta__sep/.test(meta), "còn phần tử của khối phụ cũ");
+});
+
+/* ================= 6d. Vòng 13: thẻ tin, tiêu đề đồng nhất, khu vực, nhãn S/C ================= */
+/* --- 1. Đầu trang: logo 46px, tên 25px đậm, phụ đề 13.5px --- */
+test("đầu trang: logo 44–48px, tên lớn đậm, phụ đề 13–14px màu dịu", () => {
+  const mark = /\.brand__mark\s*\{([^}]*)\}/.exec(css);
+  assert.ok(mark, "thiếu .brand__mark");
+  const w = /width:\s*(\d+)px/.exec(mark[1]);
+  assert.ok(w && +w[1] >= 44 && +w[1] <= 48, "logo phải 44–48px, đang là " + (w && w[1]));
+  const name = /\.brand__name\s*\{([^}]*)\}/.exec(css);
+  assert.ok(name, "thiếu .brand__name");
+  const fs1 = /font-size:\s*(\d+(?:\.\d+)?)px/.exec(name[1]);
+  assert.ok(fs1 && +fs1[1] >= 24 && +fs1[1] <= 26, "tên phải 24–26px, đang là " + (fs1 && fs1[1]));
+  assert.ok(/font-weight:\s*var\(--weight-(bold|heavy|black|semi)\)/.test(name[1]), "tên phải đậm");
+  const tag = /\.brand__tagline\s*\{([^}]*)\}/.exec(css);
+  const fs2 = /font-size:\s*(\d+(?:\.\d+)?)px/.exec(tag[1]);
+  assert.ok(fs2 && +fs2[1] >= 13 && +fs2[1] <= 14, "phụ đề phải 13–14px, đang là " + (fs2 && fs2[1]));
+  assert.ok(/font-weight:\s*var\(--weight-medium\)/.test(tag[1]), "phụ đề phải weight medium");
+  assert.ok(/color:\s*var\(--color-text-secondary\)/.test(tag[1]), "phụ đề phải dùng màu chữ dịu");
+});
+
+/* --- 2. Thẻ tin có khung + mọi tiêu đề cùng cỡ --- */
+test("mỗi tin là thẻ trắng có khung, bo góc, đệm và nhịp dọc đều", () => {
+  const m = /\.story\s*\{([^}]*)\}/.exec(css);
+  assert.ok(m, "thiếu .story");
+  const b = m[1];
+  assert.ok(/background:\s*var\(--color-surface\)/.test(b), "thẻ phải nền trắng (token --color-surface)");
+  assert.ok(/border:\s*1px solid var\(--color-border-card\)/.test(b), "thẻ phải có khung 1px màu #E2E8F0 (token)");
+  assert.ok(/--color-border-card:\s*#E2E8F0/i.test(tokens), "thiếu token --color-border-card: #E2E8F0");
+  assert.ok(/border-radius:\s*var\(--radius-lg\)/.test(b), "thẻ phải bo góc theo token");
+  assert.ok(/padding:\s*var\(--space-5\)/.test(b), "thẻ phải đệm 20px (--space-5)");
+  assert.ok(/margin-bottom:\s*var\(--space-4\)/.test(b), "phải có nhịp 16px giữa các thẻ");
+});
+
+test("hover thẻ tin: viền đậm hơn, đổ bóng nhẹ, nổi 1px, 200ms", () => {
+  const m = /\.story:hover[^{]*\{([^}]*)\}/.exec(css);
+  assert.ok(m, "thiếu trạng thái hover của thẻ tin");
+  assert.ok(/border-color:\s*var\(--border-hover\)/.test(m[1]), "viền phải đổi sang token --border-hover");
+  assert.ok(/box-shadow:\s*var\(--shadow-card-hover\)/.test(m[1]), "phải có đổ bóng nhẹ");
+  assert.ok(/translateY\(-1px\)/.test(m[1]), "thẻ phải nổi lên 1px");
+  const goc = /\.story\s*\{([^}]*)\}/.exec(css)[1];
+  assert.ok(/transition:\s*[^;]*200ms/.test(goc), "chuyển động của thẻ phải 200ms");
+});
+
+test("mọi tiêu đề đúng 19px / 700 / 1.4 — không còn tin đầu to hơn", () => {
+  const khai = [...css.matchAll(/\.story__headline\s*\{([^}]*)\}/g)];
+  const coChu = khai.map((m) => (/font-size:\s*([^;]+);/.exec(m[1]) || [])[1]).filter(Boolean);
+  assert.ok(coChu.length > 0, "không tìm thấy khai báo cỡ tiêu đề");
+  coChu.forEach((v) => assert.strictEqual(v.trim(), "19px", "cỡ tiêu đề lệch chuẩn: " + v));
+  const goc = khai.map((m) => m[1]).filter((b) => /font-size:\s*19px/.test(b))[0];
+  assert.ok(/font-weight:\s*var\(--weight-bold\)/.test(goc), "tiêu đề phải weight bold");
+  assert.ok(/line-height:\s*1\.4/.test(goc), "giãn dòng tiêu đề phải 1.4");
+  // Không còn quy tắc nào đổi cỡ riêng cho tin đầu hoặc theo bề rộng màn hình
+  assert.ok(!/\.story--lead\s+\.story__headline\s*\{[^}]*font-size/.test(css), "tin đầu không được to hơn");
+  const trongMedia = [...css.matchAll(/@media[^{]*\{([\s\S]*?)\n  \}/g)].map((m) => m[1]).join("\n");
+  assert.ok(!/\.story__headline[^{]*\{[^}]*font-size/.test(trongMedia),
+    "không được đổi cỡ tiêu đề theo màn hình");
+});
+
+test("tiêu đề hover: đổi màu nhấn và gạch chân", () => {
+  assert.ok(/\.story__headline a:hover\s*\{[^}]*color:\s*var\(--color-link\)/.test(css), "thiếu đổi màu khi hover");
+  assert.ok(/\.story__headline a:hover\s*\{[^}]*background-size:\s*100%/.test(css), "thiếu gạch chân khi hover");
+  assert.ok(/\.story__headline a\s*\{[^}]*cursor:\s*pointer/.test(css), "con trỏ phải là pointer");
+});
+
+/* --- 3. Tiêu đề chuyên mục --- */
+test("tiêu đề chuyên mục 24–26px, có đường kẻ 2px và nhãn đếm bên phải", () => {
+  const t = /\.sec__title\s*\{([^}]*)\}/.exec(css);
+  const fs = /font-size:\s*(\d+(?:\.\d+)?)px/.exec(t[1]);
+  assert.ok(fs && +fs[1] >= 24 && +fs[1] <= 26, "tiêu đề chuyên mục phải 24–26px, đang là " + (fs && fs[1]));
+  assert.ok(/font-weight:\s*var\(--weight-bold\)/.test(t[1]), "tiêu đề chuyên mục phải bold");
+  const head = /\.sec__head[^{]*\{([^}]*)\}/.exec(css);
+  assert.ok(/border-bottom:\s*2px solid/.test(css), "thiếu đường kẻ 2px dưới tiêu đề chuyên mục");
+  assert.ok(/\.sec__count\s*\{[^}]*margin-left:\s*auto/.test(css), "nhãn đếm phải nằm bên phải");
+  assert.ok(/\.sec__eyebrow\s*\{[^}]*text-transform:\s*uppercase/.test(css), "nhãn nhỏ phải in hoa");
+  assert.ok(head, "thiếu .sec__head");
+});
+
+test("không hover vào tiêu đề chuyên mục", () => {
+  assert.ok(!/\.sec__title:hover|\.sec__head:hover/.test(css), "không được tạo hover cho tiêu đề chuyên mục");
+});
+
+/* --- 4. Chuyển khu vực --- */
+test("khu vực: nhận diện đúng nguồn trong nước / quốc tế", () => {
+  const s2 = dungSandbox();
+  assert.strictEqual(s2.khuVucSection("trong-nuoc", ""), "dom");
+  assert.strictEqual(s2.khuVucSection("cafef", ""), "dom");
+  assert.strictEqual(s2.khuVucSection("quoc-te", ""), "intl");
+  assert.strictEqual(s2.khuVucSection("mediastack", ""), "intl");
+  // lùi về đọc nhóm chuyên mục khi gặp mã lạ
+  assert.strictEqual(s2.khuVucSection("la", "Tin quốc tế"), "intl");
+  assert.strictEqual(s2.khuVucSection("la", "International"), "intl");
+  assert.strictEqual(s2.khuVucSection("la", "Kinh tế vĩ mô"), "dom");
+});
+
+test("demKhuVuc() đếm đúng số tin mỗi khu vực", () => {
+  const s2 = dungSandbox();
+  const kq = s2.demKhuVuc({ sections: [
+    { id: "trong-nuoc", items: [{}, {}, {}] },
+    { id: "cafef", items: [{}] },
+    { id: "quoc-te", items: [{}, {}] },
+  ] });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(kq)), { dom: 4, intl: 2 });
+});
+
+test("regionHref(): đặt hoặc xoá tham số khu vực, giữ nguyên ngày và bộ lọc khác", () => {
+  const s2 = dungSandbox();
+  s2.location.hash = "#d=2026-12-07&e=sang&s=cafef&r=dom&l=en";
+  assert.strictEqual(s2.regionHref("2026-12-07", ""), "#d=2026-12-07&e=sang&s=cafef&l=en");
+  assert.strictEqual(s2.regionHref("2026-12-07", "intl"), "#d=2026-12-07&e=sang&s=cafef&r=intl&l=en");
+});
+
+test("dayHref() mang theo khu vực đang chọn", () => {
+  const s2 = dungSandbox();
+  s2.state.region = "dom"; s2.state.ed = ""; s2.state.sec = "";
+  assert.strictEqual(s2.dayHref("2026-12-07"), "#d=2026-12-07&r=dom");
+  s2.state.region = "";
+  assert.strictEqual(s2.dayHref("2026-12-07"), "#d=2026-12-07");
+});
+
+test("regionSwitch(): 3 tab, có số đếm, tab đang chọn được đánh dấu", () => {
+  const s2 = dungSandbox();
+  s2.state.region = "intl"; s2.state.lang = "vi";
+  const out = s2.regionSwitch("2026-12-07", { dom: 4, intl: 3 });
+  assert.strictEqual((out.match(/class="rseg"/g) || []).length, 3, "phải có đúng 3 tab");
+  assert.ok(/aria-current="page"/.test(out.slice(out.indexOf("r=intl") - 200)), "tab quốc tế phải đang chọn");
+  assert.strictEqual((out.match(/aria-current="page"/g) || []).length, 1, "chỉ một tab được chọn");
+  const chu = out.replace(/<[^>]+>/g, " ");
+  assert.ok(/tất cả/i.test(chu) && /trong nước/i.test(chu) && /quốc tế/i.test(chu), "thiếu nhãn tiếng Việt: " + chu);
+  assert.ok(/class="rseg__n num">7<\/span>/.test(out), "tab 'Tất cả' phải có tổng 7 tin");
+  assert.ok(/role="group"/.test(out), "thiếu ngữ nghĩa nhóm cho trình đọc màn hình");
+});
+
+test("regionSwitch() đổi nhãn sang tiếng Anh", () => {
+  const s2 = dungSandbox();
+  s2.state.region = ""; s2.state.lang = "en";
+  const out = s2.regionSwitch("2026-12-07", { dom: 1, intl: 1 });
+  assert.ok(/All/.test(out) && /Domestic/.test(out) && /International/.test(out), "tab chưa dịch: " + out);
+});
+
+/* --- 5. Lọc khu vực trong bảng lọc --- */
+test("bảng lọc có đúng 3 lựa chọn khu vực và nhãn đúng", () => {
+  const pick = /<div class="regionpick"[^>]*>([\s\S]*?)<\/div>/.exec(html);
+  assert.ok(pick, "thiếu nhóm chọn khu vực trong bảng lọc");
+  assert.strictEqual((pick[1].match(/class="regionpick__btn"/g) || []).length, 3, "phải có 3 lựa chọn");
+  const vals = [...pick[1].matchAll(/data-region="([^"]*)"/g)].map((m) => m[1]);
+  assert.deepStrictEqual(vals, ["", "dom", "intl"], "giá trị khu vực sai: " + vals.join(","));
+  assert.ok(/data-i18n="lbl_region"/.test(html), "nhãn 'Khu vực' phải dịch được");
+  ["region_all", "region_trong_nuoc", "region_quoc_te"].forEach((k) =>
+    assert.ok(new RegExp('data-i18n="' + k + '"').test(html), "thiếu nhãn dịch " + k));
+  assert.ok(/\.regionpick__btn\s*\{/.test(css) && /aria-pressed/.test(html), "thiếu trạng thái aria-pressed");
+});
+
+test("chọn khu vực trong bảng lọc áp dụng ngay và đồng bộ với tab", () => {
+  assert.ok(/function guiForm/.test(script), "thiếu hàm gửi biểu mẫu");
+  assert.ok(/region/.test(script.slice(script.indexOf("function guiForm"), script.indexOf("function guiForm") + 900)),
+    "guiForm phải mang theo khu vực");
+  assert.ok(/regionpick__btn/.test(script), "thiếu xử lý bấm nút khu vực");
+  assert.ok(/state\.region = /.test(script), "thiếu cập nhật state.region");
+  assert.ok(/aria-pressed/.test(script), "thiếu đồng bộ aria-pressed");
+});
+
+test("resetFilters() xoá cả bộ lọc khu vực", () => {
+  const s2 = dungSandbox();
+  s2.state.region = "dom";
+  s2.resetFilters();
+  assert.strictEqual(s2.state.region, "", "khu vực chưa được đặt lại");
+});
+
+/* --- 6. Nhãn S/C trong lịch sử bản tin --- */
+test("index.json: mọi ngày có ed_counts khớp dữ liệu thật", () => {
+  const idx = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "index.json"), "utf8"));
+  let lech = [];
+  idx.days.forEach((ngay) => {
+    assert.ok(ngay.ed_counts, "thiếu ed_counts ở " + ngay.date);
+    const f = path.join(DOCS, "data", ngay.date + ".json");
+    if (!fs.existsSync(f)) return;
+    const data = JSON.parse(fs.readFileSync(f, "utf8"));
+    let sang = 0, chieu = 0;
+    (data.sections || []).forEach((sec) => (sec.items || []).forEach((it) => {
+      if (it.ed === "sang") sang++; else if (it.ed === "chieu") chieu++;
+    }));
+    if (ngay.ed_counts.sang !== sang || ngay.ed_counts.chieu !== chieu) lech.push(ngay.date);
+  });
+  assert.deepStrictEqual(lech, [], "ed_counts lệch với tệp dữ liệu ở: " + lech.join(", "));
+});
+
+test("lịch sử bản tin: mỗi ngày có 2 nhãn S/C kèm chú thích", () => {
+  const s2 = dungSandbox();
+  s2.state.lang = "vi"; s2.state.region = ""; s2.state.ed = "";
+  s2.state.days = ["2026-12-08", "2026-12-07"];
+  s2.state.info = {
+    "2026-12-08": { count: 70, editions: ["sang"], ed_counts: { sang: 70, chieu: 0 } },
+    "2026-12-07": { count: 127, editions: ["sang", "chieu"], ed_counts: { sang: 65, chieu: 62 } },
+  };
+  s2.renderSide();
+  const html2 = s2.$nodes.get("sidelist").innerHTML;
+  assert.strictEqual((html2.match(/<span class="edbadge[ "]/g) || []).length, 4, "mỗi ngày phải có 2 nhãn");
+  const rows = html2.split('<a class="dayrow');
+  const r08 = rows.filter((x) => /08\/12/.test(x))[0];
+  const r07 = rows.filter((x) => /07\/12/.test(x))[0];
+  assert.ok(/class="edbadge is-on" title="[^"]*sáng/.test(r08), "08/12 phải bật nhãn S");
+  assert.ok(/class="edbadge" title="[^"]*chiều/.test(r08), "08/12 phải mờ nhãn C");
+  assert.strictEqual((r07.match(/class="edbadge is-on"/g) || []).length, 2, "07/12 phải bật cả S và C");
+  assert.ok(/Đã có tin buổi sáng/.test(r08) && /Chưa có tin buổi chiều/.test(r08), "chú thích tiếng Việt chưa đúng");
+});
+
+test("nhãn S/C đổi sang M/A khi xem tiếng Anh", () => {
+  const s2 = dungSandbox();
+  s2.state.lang = "en"; s2.state.region = ""; s2.state.ed = ""; s2.state.days = ["2026-12-08"];
+  s2.state.info = { "2026-12-08": { count: 70, editions: ["sang"], ed_counts: { sang: 70, chieu: 0 } } };
+  s2.renderSide();
+  const h2 = s2.$nodes.get("sidelist").innerHTML;
+  assert.ok(/>M</.test(h2) && />A</.test(h2), "nhãn phải là M/A: " + h2.slice(0, 400));
+  assert.ok(/Morning edition available/.test(h2), "thiếu chú thích tiếng Anh");
+  assert.ok(/No afternoon edition yet/.test(h2), "thiếu chú thích 'chưa có' tiếng Anh");
+});
+
+test("nhãn S/C dùng màu theo token, không viết mã màu trực tiếp", () => {
+  const on = /\.edbadge\.is-on\s*\{([^}]*)\}/.exec(css);
+  const off = /\.edbadge\s*\{([^}]*)\}/.exec(css);
+  assert.ok(on && off, "thiếu khai báo .edbadge");
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(on[1]), "nhãn bật không được viết màu trực tiếp");
+  assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(off[1]), "nhãn mờ không được viết màu trực tiếp");
+  assert.ok(/border-style:\s*dashed|border:\s*1px dashed/.test(off[1]), "nhãn chưa có tin phải viền nét đứt");
+});
+
+/* --- 7. Song ngữ đầy đủ cho các phần mới --- */
+test("mọi nhãn mới của vòng 13 có đủ bản VI và EN", () => {
+  const can = ["region_title", "lbl_region", "region_all", "region_trong_nuoc", "region_quoc_te",
+    "dom_label", "intl_label", "ed_s", "ed_c", "ed_s_full", "ed_c_full",
+    "ed_yes_s", "ed_no_s", "ed_yes_c", "ed_no_c", "archive_ed_legend"];
+  can.forEach((k) => {
+    assert.ok(typeof sb.I18N.vi[k] === "string" && sb.I18N.vi[k].length, "thiếu bản VI cho " + k);
+    assert.ok(typeof sb.I18N.en[k] === "string" && sb.I18N.en[k].length, "thiếu bản EN cho " + k);
+  });
+  assert.strictEqual(sb.I18N.en.tagline, "Economy · Finance · Corporate News", "phụ đề EN sai câu brief");
+  assert.ok(/Tin kinh tế · tài chính · doanh nghiệp/.test(sb.I18N.vi.tagline), "phụ đề VI bị đổi");
+  assert.strictEqual(sb.I18N.en.ed_s, "M");
+  assert.strictEqual(sb.I18N.en.ed_c, "A");
+  assert.strictEqual(sb.I18N.vi.ed_s, "S");
+  assert.strictEqual(sb.I18N.vi.ed_c, "C");
+});
+
+/* --- 8. Token màu cho các giá trị hex của brief --- */
+test("các mã màu của brief được khai báo thành token, không rải trong CSS", () => {
+  const can = { "--border-hover": "#CBD5E1", "--border-strong": "#94A3B8", "--color-fill-hover": "#F1F5F9" };
+  Object.keys(can).forEach((k) => {
+    const m = new RegExp("\\n\\s*" + k + ":\\s*([^;]+);").exec(tokens) || new RegExp(k + ":\\s*([^;]+);").exec(tokens);
+    assert.ok(m, "thiếu token " + k);
+    assert.strictEqual(m[1].trim().toUpperCase(), can[k], "token " + k + " sai giá trị: " + m[1]);
+  });
+  ["#CBD5E1", "#94A3B8", "#F1F5F9"].forEach((hex) => {
+    assert.ok(tokens.toUpperCase().includes(hex), "mã màu " + hex + " phải được khai báo trong design-tokens.css");
+    assert.ok(!new RegExp(hex, "i").test(css), "mã màu " + hex + " không được viết trực tiếp trong index.html");
+  });
 });
 
 /* ================= 7. Toàn vẹn tệp & dữ liệu ================= */

@@ -70,26 +70,27 @@
     border-radius: var(--radius-xs);
   }
   .brand__mark {
-    flex: 0 0 auto; width: 30px; height: 30px; border-radius: var(--radius-md);
+    flex: 0 0 auto; width: 46px; height: 46px; border-radius: var(--radius-md);
     display: grid; place-items: center;
     background: var(--color-brand); color: var(--color-on-brand);
     font-family: var(--font-sans);
-    font-size: var(--text-xs); font-weight: var(--weight-semi);
+    font-size: var(--text-md); font-weight: var(--weight-bold);
     letter-spacing: var(--tracking-wide);
   }
   .brand__text { display: flex; flex-direction: column; min-width: 0; }
   .brand__name {
     display: block;
-    font-family: var(--font-sans);
-    font-size: var(--text-lg); font-weight: var(--weight-bold);
-    letter-spacing: var(--tracking-tight); line-height: var(--leading-tight);
+    font-family: var(--font-serif);
+    font-size: 25px; font-weight: var(--weight-bold);
+    letter-spacing: -0.02em; line-height: 1.05;
     color: var(--color-text-primary);
   }
   .brand__tagline {
     display: block;
-    margin-top: 1px;
-    font-size: var(--text-xs); letter-spacing: var(--tracking-normal);
-    color: var(--color-text-muted);
+    margin-top: 3px;
+    font-size: 13.5px; font-weight: var(--weight-medium);
+    letter-spacing: var(--tracking-normal);
+    color: var(--color-text-secondary);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .masthead__actions { display: flex; align-items: center; gap: var(--space-3); flex: 0 0 auto; }
@@ -299,6 +300,21 @@
   .field--pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
   .checkline { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-md); color: var(--color-text-secondary); cursor: pointer; }
   .checkline input { width: 15px; height: 15px; accent-color: var(--color-brand); }
+  .regionpick { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+  .regionpick__btn {
+    appearance: none; cursor: pointer; flex: 1 1 auto;
+    height: 34px; padding: 0 var(--space-3);
+    font-family: var(--font-sans); font-size: var(--text-sm); font-weight: var(--weight-medium);
+    color: var(--color-text-secondary); background: var(--color-surface);
+    border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+    transition: all 200ms ease;
+  }
+  .regionpick__btn:hover { border-color: var(--border-strong); color: var(--color-text-primary); background: var(--color-fill-hover); }
+  .regionpick__btn[aria-pressed="true"] {
+    color: var(--color-on-brand); background: var(--color-brand); border-color: var(--color-brand);
+  }
+  .field__label { display: block; margin-bottom: var(--space-2); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--color-text-secondary); }
+
   .filterpanel__foot {
     display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
     margin-top: var(--space-5); padding-top: var(--space-4);
@@ -356,6 +372,14 @@
     letter-spacing: var(--tracking-caps); text-transform: uppercase;
     color: var(--color-text-muted);
   }
+  /* Chú giải nhãn phiên trong lịch sử: S = sáng, C = chiều (EN: M/A) */
+  .history__legend {
+    margin: 2px 0 0;
+    font-family: var(--font-mono); font-size: var(--text-2xs);
+    letter-spacing: var(--tracking-normal);
+    color: var(--color-text-faint);
+  }
+  .history__legend:empty { display: none; }
   .history__close { display: none; }
   .history__list { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding-right: var(--space-1); }
   .history__list::-webkit-scrollbar { width: 8px; }
@@ -391,7 +415,9 @@
     color: var(--color-text-primary);
     transition: background var(--dur-fast) var(--ease-out);
   }
-  .dayrow:hover { background: var(--color-surface-alt); }
+  .dayrow { transition: background 200ms ease, color 200ms ease, border-left-color 200ms ease; }
+  .dayrow:hover { background: var(--color-fill-hover); color: var(--color-text-primary); border-left-color: var(--color-gold); }
+  @media (prefers-color-scheme: dark) { .dayrow:hover { background: var(--color-surface-alt); } }
   .dayrow.is-active { background: var(--color-surface-sunken); border-left-color: var(--color-brand); }
   .dayrow__main { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
   .dayrow__date { font-size: var(--text-md); font-weight: var(--weight-medium); line-height: 1.3; }
@@ -400,6 +426,23 @@
   .dayrow__count { font-size: var(--text-sm); color: var(--color-text-muted); }
   .dayrow.is-active .dayrow__count { color: var(--color-text-secondary); }
   .dayrow__dot { width: 5px; height: 5px; border-radius: var(--radius-full); background: var(--color-gold); }
+  /* Nhãn phiên: S/C (VI) · M/A (EN). Có tin = nền nhấn; chưa có = mờ, viền nét đứt */
+  .edbadges { display: inline-flex; align-items: center; gap: 3px; }
+  .edbadge {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-width: 16px; height: 16px; padding: 0 3px;
+    font-family: var(--font-mono); font-size: 9px; font-weight: var(--weight-semi);
+    line-height: 1;
+    color: var(--color-text-faint);
+    background: var(--color-surface-alt);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-xs);
+  }
+  .edbadge.is-on {
+    color: var(--color-on-brand);
+    background: var(--color-brand);
+    border: 1px solid var(--color-brand);
+  }
 
   /* ---------- Thanh đầu ngày (gọn, không phải hero) ---------- */
   .dayhead {
@@ -445,6 +488,26 @@
   .daynav > span[aria-disabled="true"] { color: var(--color-text-faint); cursor: default; }
   .daynav .today { width: auto; padding: 0 var(--space-3); font-size: var(--text-sm); font-weight: var(--weight-medium); }
 
+  /* ---------- Hàng điều khiển: phiên + khu vực ---------- */
+  .daycontrols {
+    display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: var(--space-3);
+    margin-top: var(--space-3);
+  }
+  .regions { flex: 0 0 auto; }
+  .segmented--region .rseg {
+    display: inline-flex; align-items: center; gap: var(--space-2);
+    padding: var(--space-2) var(--space-4);
+    font-size: var(--text-sm); font-weight: var(--weight-medium);
+    color: var(--color-text-secondary); border-radius: var(--radius-sm);
+    transition: background 200ms ease, color 200ms ease;
+  }
+  .segmented--region .rseg:hover { background: var(--color-surface-alt); color: var(--color-text-primary); }
+  .segmented--region .rseg[aria-current="page"] {
+    background: var(--color-brand); color: var(--color-on-brand);
+  }
+  .rseg__n { font-family: var(--font-mono); font-size: var(--text-2xs); opacity: 0.75; }
+
   /* ---------- Chọn phiên: Cả ngày / Sáng / Chiều ---------- */
   .sessions { margin-top: var(--space-4); }
   .segmented {
@@ -484,6 +547,8 @@
     box-shadow: var(--shadow-xs);
   }
   .segment[aria-current="page"] .segment__n { color: var(--color-on-brand); opacity: 0.72; }
+  .segment:not([aria-disabled="true"]):hover { background: var(--color-surface); color: var(--color-text-primary); }
+  .segment[aria-current="page"]:hover { background: var(--color-brand); color: var(--color-on-brand); }
   .segment[aria-disabled="true"] {
     color: var(--color-text-faint); background: transparent; cursor: default; pointer-events: none;
   }
@@ -598,19 +663,41 @@
   .sec__title {
     margin: 0;
     font-family: var(--font-serif);
-    font-size: var(--text-2xl); font-weight: var(--weight-semi);
-    letter-spacing: var(--tracking-tight); line-height: var(--leading-snug);
+    font-size: 25px; font-weight: var(--weight-bold);
+    letter-spacing: -0.015em; line-height: var(--leading-snug);
     color: var(--color-text-primary);
   }
-  .sec__count { margin-left: auto; font-size: var(--text-sm); color: var(--color-text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .sec__count {
+    margin-left: auto; flex: 0 0 auto;
+    padding: 3px var(--space-2);
+    font-family: var(--font-mono); font-size: var(--text-xs);
+    color: var(--color-text-secondary); background: var(--color-surface-alt);
+    border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+    white-space: nowrap;
+  }
+  .sec__eyebrow { font-size: 12px; letter-spacing: var(--tracking-caps); }
+  .sec__head { border-bottom: 2px solid var(--color-border); padding-bottom: var(--space-3); }
 
   /* ---------- Story ---------- */
+  /* Mỗi tin là một thẻ trắng tách bạch, không còn dải chữ liền mạch */
   .story {
     position: relative;
-    padding: var(--space-5) 0;
-    border-bottom: 1px solid var(--color-border-subtle);
+    padding: var(--space-5);
+    margin-bottom: var(--space-4);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border-card);
+    border-radius: var(--radius-lg);
+    transition: border-color 200ms ease, box-shadow 200ms ease, transform 200ms ease;
   }
-  .story:last-child { border-bottom: 0; padding-bottom: var(--space-4); }
+  .story:last-child { margin-bottom: 0; }
+  .story:hover {
+    border-color: var(--border-hover);
+    box-shadow: var(--shadow-card-hover);
+    transform: translateY(-1px);
+  }
+  @media (prefers-color-scheme: dark) {
+    .story:hover { border-color: var(--color-text-faint); box-shadow: var(--shadow-md); }
+  }
   /* Dòng nhãn: chuyên mục · nguồn · giờ · phiên */
   .story__meta {
     display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2);
@@ -633,12 +720,14 @@
   .story__sep { color: var(--color-text-faint); }
   .story__flag { font-size: var(--text-2xs); color: var(--color-text-faint); font-style: italic; }
 
+  /* Mọi tiêu đề cùng một cỡ — không còn tin đầu to hơn */
   .story__headline {
     margin: var(--space-2) 0 0;
     font-family: var(--font-serif);
-    font-size: 19px; font-weight: var(--weight-semi);
-    line-height: 1.35; letter-spacing: -0.01em;
+    font-size: 19px; font-weight: var(--weight-bold);
+    line-height: 1.4; letter-spacing: -0.01em;
     color: var(--color-text-primary);
+    text-wrap: pretty;
     overflow-wrap: break-word;
   }
   .story__headline a {
@@ -647,6 +736,7 @@
     background-size: 0% 1px; background-repeat: no-repeat; background-position: 0 100%;
     transition: color var(--dur-fast) var(--ease-out), background-size var(--dur-base) var(--ease-out);
   }
+  .story__headline a { cursor: pointer; transition: color 200ms ease, background-size 200ms ease; }
   .story__headline a:hover { color: var(--color-link); background-size: 100% 1px; }
   .story__summary {
     margin: var(--space-2) 0 0;
@@ -655,7 +745,7 @@
     color: var(--color-text-secondary);
     max-width: 72ch;
   }
-  .story--lead .story__headline { font-size: 22px; }
+  /* Tin đầu chỉ khác ở tóm tắt, tiêu đề giữ nguyên một cỡ */
   .story--lead .story__summary { font-size: var(--text-lg); }
 
   /* Hành động: chỉ hiện khi trỏ chuột hoặc khi focus bàn phím */
@@ -691,37 +781,17 @@
   /* Bài con bên trong cột: bỏ padding/nhịp của .story cha để hai cột thẳng hàng */
   .story--bi .story { padding: 0; }
   .story--bi .story + .story { padding-top: 0; }
-  .story--bi .story__headline { font-size: var(--text-lg); }
   .story--bi .story__summary { font-size: var(--text-base); max-width: none; }
   /* Cột tiếng Anh nhẹ hơn một bậc để mắt bám cột tiếng Việt trước */
   .story--bi > .story__col--en .story__headline { color: var(--color-text-primary); }
   .story--bi > .story__col--en .story__summary { color: var(--color-text-muted); }
 
-  .story__headline {
-    margin: 0;
-    font-family: var(--font-serif);
-    font-size: var(--text-lg); font-weight: var(--weight-semi);
-    line-height: var(--leading-snug); letter-spacing: var(--tracking-tight);
-    color: var(--color-text-primary);
-    text-wrap: pretty;
-    overflow-wrap: break-word;
-  }
-  .story__headline a { color: inherit; }
-  .story__headline a:hover {
-    text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
-  }
   .story__summary {
-    margin: var(--space-2) 0 0;
-    font-size: var(--text-base); line-height: var(--leading-relaxed);
-    color: var(--color-text-secondary);
-    max-width: 68ch;
+    font-size: var(--text-md); line-height: 1.6;
+    color: var(--color-text-secondary); max-width: 72ch;
     text-wrap: pretty;
   }
   .story__summary:empty { display: none; }
-  /* Kiểu chữ giữ đồng nhất giữa các tin như bản trước redesign */
-  @media (min-width: 900px) {
-    .story__headline { font-size: var(--text-xl); }
-  }
   mark { background: var(--color-mark); color: var(--color-mark-ink); padding: 0 1px; border-radius: 2px; }
 
   /* ---------- Cột phải: công cụ ---------- */
@@ -791,7 +861,9 @@
   }
   .quick span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .quick__n { margin-left: auto; font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--color-text-faint); }
-  .quick:hover { background: var(--color-surface-alt); color: var(--color-text-primary); }
+  .quick { transition: background 200ms ease, color 200ms ease, border-left-color 200ms ease; }
+  .quick:hover { background: var(--color-fill-hover); color: var(--color-text-primary); border-left-color: var(--color-gold); }
+  @media (prefers-color-scheme: dark) { .quick:hover { background: var(--color-surface-alt); } }
   .quick.is-active { border-left-color: var(--color-brand); color: var(--color-text-primary); font-weight: var(--weight-medium); }
 
   /* ---------- Search results ---------- */
@@ -948,9 +1020,9 @@
     .pdfcard__icon { order: 1; }
     .pdfcard__actions { flex: 1 1 100%; order: 3; margin-left: 0; }
     .pdflink { flex: 1 1 auto; justify-content: center; }
-    .story { padding: var(--space-4) 0; }
-    .story__headline, .story--lead .story__headline { font-size: var(--text-xl); }
-    .story__summary, .story--lead .story__summary { font-size: var(--text-lg); }
+    .story { padding: var(--space-4); }
+    /* Trên điện thoại tiêu đề vẫn giữ nguyên một cỡ 19px cho mọi tin */
+    .story__summary, .story--lead .story__summary { font-size: var(--text-md); }
     .sec__title { font-size: var(--text-xl); }
     .sec__head { flex-wrap: wrap; }
     .sitefoot__inner { padding: var(--space-8) var(--space-4) var(--space-10); }
@@ -1021,6 +1093,15 @@
           </select>
         </div>
         <div class="field">
+          <span class="field__label" data-i18n="lbl_region">Khu vực</span>
+          <div class="regionpick" role="group" aria-labelledby="regionpklbl">
+            <span id="regionpklbl" class="sr" data-i18n="lbl_region">Khu vực</span>
+            <button type="button" class="regionpick__btn" data-region="" data-i18n="region_all">Tất cả</button>
+            <button type="button" class="regionpick__btn" data-region="dom" data-i18n="region_trong_nuoc">Tin trong nước</button>
+            <button type="button" class="regionpick__btn" data-region="intl" data-i18n="region_quoc_te">Tin quốc tế</button>
+          </div>
+        </div>
+        <div class="field">
           <label for="ed" data-i18n="lbl_ed">Phiên cập nhật</label>
           <select id="ed">
             <option value="" data-i18n="opt_ed_all">Cả ngày</option>
@@ -1082,6 +1163,7 @@
   <aside class="history card card--lift" id="side" aria-labelledby="historytitle">
     <div class="history__head">
       <h2 class="history__title" id="historytitle" data-i18n="side_title">Lịch sử bản tin</h2>
+      <p class="history__legend" data-i18n="archive_ed_legend">S sáng · C chiều</p>
       <button type="button" class="history__close only-narrow" id="btnclosehistory" aria-label="Đóng lịch sử">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
       </button>
@@ -1176,6 +1258,18 @@ const I18N = {
     },
     day_prev: "Ngày trước", day_next: "Ngày sau", day_today: "Hôm nay",
     ticker_label: "Số liệu trong ngày",
+    region_title: "Khu vực", lbl_region: "Khu vực",
+    region_all: "Tất cả",
+    region_trong_nuoc: "Tin trong nước",
+    region_quoc_te: "Tin quốc tế",
+    dom_label: "Trong nước", intl_label: "Quốc tế",
+    ed_s: "S", ed_c: "C",
+    ed_s_full: "Buổi sáng", ed_c_full: "Buổi chiều",
+    ed_yes_s: "Đã có tin buổi sáng",
+    ed_no_s: "Chưa có tin buổi sáng",
+    ed_yes_c: "Đã có tin buổi chiều",
+    ed_no_c: "Chưa có tin buổi chiều",
+    archive_ed_legend: "S sáng · C chiều",
     ticker_stories: function (n) { return n + " tin trong ngày"; },
     ticker_sources: function (n) { return n + " nguồn tin"; },
     ticker_trong_nuoc: function (n) { return "Trong nước " + n; },
@@ -1238,7 +1332,7 @@ const I18N = {
   },
   en: {
     title: "Daily News — Markets & business briefing",
-    tagline: "Markets · finance · business",
+    tagline: "Economy · Finance · Corporate News",
     ph: "Search headlines, summaries or sources…", aria_q: "Search news",
     btn_search: "Search", btn_filter: "Filters", btn_apply: "Show results", btn_clear: "Clear filters",
     filter_title: "Filters", lbl_source: "Source", opt_all: "All sources",
@@ -1271,6 +1365,18 @@ const I18N = {
     },
     day_prev: "Previous day", day_next: "Next day", day_today: "Latest",
     ticker_label: "Today's figures",
+    region_title: "Region", lbl_region: "Region",
+    region_all: "All",
+    region_trong_nuoc: "Domestic news",
+    region_quoc_te: "International news",
+    dom_label: "Domestic", intl_label: "International",
+    ed_s: "M", ed_c: "A",
+    ed_s_full: "Morning", ed_c_full: "Afternoon",
+    ed_yes_s: "Morning edition available",
+    ed_no_s: "No morning edition yet",
+    ed_yes_c: "Afternoon edition available",
+    ed_no_c: "No afternoon edition yet",
+    archive_ed_legend: "M morning · A afternoon",
     ticker_stories: function (n) { return n + " stories today"; },
     ticker_sources: function (n) { return n + " sources"; },
     ticker_trong_nuoc: function (n) { return "Domestic " + n; },
@@ -1338,7 +1444,7 @@ const I18N = {
 const $ = function (id) { return document.getElementById(id); };
 const state = {
   days: [], info: {}, cache: {}, shown: 150,
-  sec: "", ed: "", lang: "vi",
+  sec: "", ed: "", region: "", lang: "vi",
   view: "single",       // "single" = một ngôn ngữ · "bilingual" = VI trái / EN phải
 };
 const RE_VN = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
@@ -1515,7 +1621,15 @@ function getParams() { return new URLSearchParams(location.hash.replace(/^#/, ""
 function dayHref(d, ed) {
   const e = ed === undefined ? state.ed : ed;
   return "#d=" + d + (e ? "&e=" + e : "") + (state.sec ? "&s=" + encodeURIComponent(state.sec) : "") +
+    (state.region ? "&r=" + state.region : "") +
     (state.lang === "en" ? "&l=en" : "") + (state.view === "bilingual" ? "&v=bi" : "");
+}
+/* Đổi khu vực, giữ nguyên ngày / phiên / bộ lọc đang có */
+function regionHref(date, region) {
+  const p = getParams();
+  p.set("d", date);
+  if (region) p.set("r", region); else p.delete("r");
+  return "#" + p.toString();
 }
 function go(params) {
   if (state.lang === "en") params.set("l", "en"); else params.delete("l");
@@ -1564,6 +1678,23 @@ function switchLang(l) {
   const p = getParams();
   state.lang = l;
   go(p);
+}
+
+/* Khu vực của một mục tin — suy từ group thật trong dữ liệu, không gán tay. */
+const REGION_OF = { "trong-nuoc": "dom", "cafef": "dom", "cafebiz": "dom", "quoc-te": "intl", "mediastack": "intl" };
+function khuVucSection(id, group) {
+  if (REGION_OF[id]) return REGION_OF[id];
+  return /quốc tế|international|global/i.test(String(group || "")) ? "intl" : "dom";
+}
+
+/* Đếm số tin của từng khu vực trong một ngày, tôn trọng bộ lọc phiên đang bật */
+function demKhuVuc(data) {
+  const dem = { dom: 0, intl: 0 };
+  ((data && data.sections) || []).forEach(function (s) {
+    const r = khuVucSection(s.id, s.group);
+    dem[r] += (s.items || []).filter(function (it) { return !state.ed || it.ed === state.ed; }).length;
+  });
+  return dem;
 }
 
 /* ------------------------------ Chỉ báo thị trường ------------------------------ */
@@ -1702,11 +1833,22 @@ function renderSide(active) {
       const inf = state.info[d] || {};
       const co = pdfCho(d);
       const dot = (co.en || co.bilingual) ? '<span class="dayrow__dot" title="' + esc(t("day_dot")) + '"></span>' : "";
+      // Nhãn S/C phản ánh dữ liệu thật: có tin của phiên đó hay chưa.
+      const eds = inf.editions || [];
+      const nSang = inf.ed_counts ? inf.ed_counts.sang : (eds.indexOf("sang") !== -1 ? 1 : 0);
+      const nChieu = inf.ed_counts ? inf.ed_counts.chieu : (eds.indexOf("chieu") !== -1 ? 1 : 0);
+      const badge = function (co1, ky, ten, day) {
+        const on = co1 > 0;
+        return '<span class="edbadge' + (on ? " is-on" : "") + '" title="' +
+          esc(t(on ? "ed_yes_" + ky : "ed_no_" + ky)) + '">' + esc(t(day)) + "</span>";
+      };
       return '<a class="dayrow' + (d === active ? " is-active" : "") + '" href="' + dayHref(d) + '"' +
         (d === active ? ' aria-current="page"' : "") + ">" +
         '<span class="dayrow__main"><span class="dayrow__date">' + fmtShort(d) +
           '</span><span class="dayrow__week">' + thu(d) + "</span></span>" +
-        '<span class="dayrow__meta">' + dot + '<span class="dayrow__count num">' + (inf.count || "") + "</span></span></a>";
+        '<span class="dayrow__meta">' + dot +
+          '<span class="edbadges">' + badge(nSang, "s", "ed_s_full", "ed_s") + badge(nChieu, "c", "ed_c_full", "ed_c") + "</span>" +
+          '<span class="dayrow__count num">' + (inf.count || "") + "</span></span></a>";
     }).join("");
     return '<details class="month"' + (m === activeMonth ? " open" : "") + ">" +
       '<summary class="month__head">' +
@@ -1840,6 +1982,23 @@ function dayMeta(has) {
 
 /* Thanh điều khiển gọn: ngày · cập nhật · số tin nằm cùng một hàng với
    nút chuyển ngày. Không còn khối hero chiếm nửa màn hình đầu. */
+/* Chuyển khu vực: Trong nước / Quốc tế — cùng nguồn với bộ lọc trong "Lọc tin". */
+function regionSwitch(date, dem) {
+  const defs = [["", t("region_all"), dem.dom + dem.intl],
+                ["dom", t("region_trong_nuoc"), dem.dom],
+                ["intl", t("region_quoc_te"), dem.intl]];
+  const segs = defs.map(function (d) {
+    const on = state.region === d[0];
+    const href = d[0] ? regionHref(date, d[0]) : regionHref(date, "");
+    return '<a class="rseg" aria-current="' + (on ? "page" : "false") + '" href="' + esc(href) + '"' +
+      ' title="' + esc(d[1] + " · " + t("count_items", d[2])) + '">' + esc(d[1]) +
+      '<span class="rseg__n num">' + d[2] + "</span></a>";
+  }).join("");
+  return '<nav class="regions" aria-label="' + esc(t("lbl_region")) + '">' +
+      '<div class="segmented segmented--region" role="group" aria-label="' + esc(t("lbl_region")) + '">' + segs + "</div>" +
+    "</nav>";
+}
+
 function dayHead(date) {
   const idx = state.days.indexOf(date);
   const older = state.days[idx + 1], newer = state.days[idx - 1];
@@ -2020,8 +2179,11 @@ async function renderDay(date, keepScroll) {
   }
 
   const has = data.editions || {};
+  const demKV = demKhuVuc(data);
+
   const secs = (data.sections || []).map(function (s) {
     if (state.sec && s.id !== state.sec) return null;
+    if (state.region && khuVucSection(s.id, s.group) !== state.region) return null;
     const items = s.items
       .filter(function (it) { return !state.ed || it.ed === state.ed; })
       .map(function (it, i) { return { it: it, i: i }; })
@@ -2044,7 +2206,10 @@ async function renderDay(date, keepScroll) {
   // cột phải giữ phần chú thích và báo cáo PDF nên tin đầu tiên hiện ra ngay.
   let html = '<div class="dayhead">' + dayHead(date) +
       '<p class="dayhead__meta">' + meta + "</p>" +
-      sessions(date, has, data._n, filtered ? shown : undefined) +
+      '<div class="daycontrols">' +
+        sessions(date, has, data._n, filtered ? shown : undefined) +
+        regionSwitch(date, demKV) +
+      "</div>" +
       dayMeta(has) +
     "</div>";
 
@@ -2197,6 +2362,8 @@ function renderChips() {
 
 function resetFilters() {
   ["q", "sec", "ed", "from", "to"].forEach(function (id) { const el = $(id); if (el) el.value = ""; });
+  state.region = "";
+  document.querySelectorAll(".regionpick__btn").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
   if ($("accent")) $("accent").checked = false;
   closeFilter();
   go(new URLSearchParams());
@@ -2211,6 +2378,10 @@ function route() {
   state.sec = p.get("s") || "";
   state.ed = p.get("e") === "sang" || p.get("e") === "chieu" ? p.get("e") : "";
   state.view = p.get("v") === "bi" ? "bilingual" : "single";
+  state.region = p.get("r") === "dom" || p.get("r") === "intl" ? p.get("r") : "";
+  document.querySelectorAll(".regionpick__btn").forEach(function (b) {
+    b.setAttribute("aria-pressed", b.getAttribute("data-region") === state.region ? "true" : "false");
+  });
   if ($("ed")) $("ed").value = state.ed;
   if ($("q")) $("q").value = p.get("q") || "";
   if ($("sec")) $("sec").value = state.sec;
@@ -2238,6 +2409,7 @@ $("sf").addEventListener("submit", function (e) {
     if (cur) p0.set("d", cur);
     if ($("ed").value) p0.set("e", $("ed").value);
     if ($("sec").value) p0.set("s", $("sec").value);
+    if (state.region) p0.set("r", state.region);
     go(p0);
     return;
   }
@@ -2245,6 +2417,7 @@ $("sf").addEventListener("submit", function (e) {
   const p = new URLSearchParams({ q: q });
   if ($("ed").value) p.set("e", $("ed").value);
   if ($("sec").value) p.set("s", $("sec").value);
+  if (state.region) p.set("r", state.region);
   if ($("from").value) p.set("from", $("from").value);
   if ($("to").value) p.set("to", $("to").value);
   if ($("accent").checked) p.set("a", "1");
@@ -2300,6 +2473,20 @@ $("btnreset").addEventListener("click", resetFilters);
   $(id).addEventListener("change", function () { if ($("q").value.trim()) guiForm(); });
 });
 function guiForm() { $("sf").dispatchEvent(new Event("submit", { cancelable: true, bubbles: true })); }
+
+/* Chọn khu vực trong "Lọc tin" — áp dụng ngay, đồng bộ với tab ở đầu ngày */
+document.querySelectorAll(".regionpick__btn").forEach(function (b) {
+  b.addEventListener("click", function () {
+    state.region = b.getAttribute("data-region") || "";
+    document.querySelectorAll(".regionpick__btn").forEach(function (x) {
+      x.setAttribute("aria-pressed", x === b ? "true" : "false");
+    });
+    const p = getParams();
+    if (state.region) p.set("r", state.region); else p.delete("r");
+    if (!p.get("d") && !p.get("q")) p.set("d", state.days[0] || "");
+    go(p);
+  });
+});
 
 document.addEventListener("keydown", function (e) {
   if (e.key === "Escape") {
