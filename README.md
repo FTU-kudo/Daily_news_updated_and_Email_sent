@@ -233,8 +233,18 @@ Tin quốc tế lấy từ AP, BBC, Politico… vốn đã có tiêu đề tiế
 `title_en` (`translate_en.py`, hoặc `python tools/backfill_title_en.py` cho kho cũ — chỉ chép nguyên
 văn, không gọi AI). Nếu một tin **chưa có `summary_en`**, trang bản tiếng Anh hiển thị dòng ghi chú
 *“The English summary for this story is not ready yet…”* cùng nhãn *Not translated* — **không** hiển thị
-câu tóm tắt tiếng Việt thay thế. Workflow **Dich bu tieng Anh cho tin cu** (`dich_bu_tieng_anh.yml`)
-sẽ dịch bù; chạy tay workflow này sau khi đổi mật độ tin để kho tiếng Anh đuổi kịp.
+câu tóm tắt tiếng Việt thay thế. Workflow **Dich bu tieng Anh cho tin cu** (`dich_bu_tieng_anh.yml`) sẽ dịch bù; chạy tay workflow
+này sau khi đổi mật độ tin để kho tiếng Anh đuổi kịp.
+
+**Vì sao tin lại bị bỏ sót?** Bản dịch được xử lý theo lô 25 tin/lần gọi Gemini (`translate_en.py`).
+Một lô lỗi (hết hạn mức, mạng, JSON hỏng, hoặc model trả thiếu id) bị bỏ qua toàn bộ; nếu hai lô liên
+tiếp lỗi thì bước dịch dừng ngay. Tin trong các lô đó không được dọn dẹp gì thêm, trong khi lần chạy
+hôm sau lại xếp ngày MỚI lên trước — nên tin cũ có thể nằm chờ rất lâu. Ba thay đổi để hết hẳn:
+1. "Đã dịch" chỉ tính khi bản dịch **có chữ và không phải tiếng Việt**; bản dịch rỗng / bản dịch hỏng
+   bị xoá và dịch lại (trước đây chỉ cần key tồn tại là bị coi là xong, mãi mãi).
+2. Cuối mỗi lần chạy, ngày còn thiếu bản dịch được ghi vào `docs/data/_cho_dich.json`; lần chạy sau
+   (kể cả workflow hằng ngày) xử lý các ngày đó **trước**, xếp từ cũ đến mới.
+3. Tệp `_cho_dich.json` không khớp mẫu `YYYY-MM-DD.json` nên không bị trang web coi là một ngày dữ liệu.
 
 ---
 

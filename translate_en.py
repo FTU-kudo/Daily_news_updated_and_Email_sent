@@ -16,6 +16,7 @@ Nguyên tắc:
   * Tóm tắt "yếu" (rỗng / báo lỗi / "không đủ dữ liệu") không gọi Gemini mà dùng câu cố định.
 """
 
+import json
 import os
 import re
 import time
@@ -28,6 +29,24 @@ _RE_VN = re.compile(
 )
 
 TOM_TAT_KHONG_CO_EN = "No summary available."
+
+# Danh sách ngày còn tin chờ dịch, do lần chạy trước ghi lại (tên không khớp RE_NGAY nên không
+# bị coi là một ngày dữ liệu). Lần chạy sau đọc file này để xử lý những ngày đó TRƯỚC.
+TEN_FILE_CHO_DICH = "_cho_dich.json"
+
+
+def _duong_dan_cho_dich(thu_muc):
+    return os.path.join(thu_muc, TEN_FILE_CHO_DICH)
+
+
+def _doc_ngay_cho_dich(thu_muc):
+    """Đọc danh sách ngày còn chờ dịch; hỏng/không có thì trả về danh sách rỗng."""
+    try:
+        with open(_duong_dan_cho_dich(thu_muc), encoding="utf-8") as f:
+            du_lieu = json.load(f)
+        return [d for d in du_lieu.get("ngay", []) if isinstance(d, str) and RE_NGAY.match(d)]
+    except Exception:
+        return []
 
 
 def co_tieng_viet(s):
@@ -42,10 +61,22 @@ def ty_le_tieng_viet(s):
     return len(_RE_VN.findall(s)) / len(chu)
 
 
+def _da_co_ban_dich(it, khoa):
+    """Tin đã có bản dịch dùng được cho `khoa` ("title_en" / "summary_en") chưa?
+
+    Chỉ coi là "đã dịch" khi bản dịch có chữ thật VÀ không phải tiếng Việt. Trước đây chỉ
+    kiểm tra `khoa not in it`, nên một bản dịch rỗng hoặc bản "dịch" vẫn là tiếng Việt bị
+    coi là xong và nằm lại vĩnh viễn trong kho -> trang tiếng Anh hiện câu tiếng Việt.
+    """
+    gia_tri = (it.get(khoa) or "").strip()
+    return bool(gia_tri) and ty_le_tieng_viet(gia_tri) <= 0.15
+
+
 def _can_dich(it):
     """Trả về (can_tieu_de, can_tom_tat) cho 1 tin."""
-    tieu_de = bool((it.get("title") or "").strip()) and co_tieng_viet(it.get("title")) and "title_en" not in it
-    tom_tat = bool((it.get("summary") or "").strip()) and "summary_en" not in it
+    tieu_de = (bool((it.get("title") or "").strip()) and co_tieng_viet(it.get("title"))
+               and not _da_co_ban_dich(it, "title_en"))
+    tom_tat = bool((it.get("summary") or "").strip()) and not _da_co_ban_dich(it, "summary_en")
     return tieu_de, tom_tat
 
 
@@ -125,6 +156,11 @@ def dich_kho_luu_tru(goi_gemini, toi_da=200, kich_thuoc_lo=25, gioi_han_giay=420
         cac_ngay = sorted(
             (f[:-5] for f in os.listdir(thu_muc) if f.endswith(".json") and RE_NGAY.match(f[:-5])), reverse=True
         )
+        # Ngày còn chờ dịch từ lần trước được xử lý TRƯỚC, xếp từ cũ đến mới (dọn tồn kho trước),
+        # rồi mới đến các ngày mới nhất. Nhờ vậy tin bị lỗi một lần không bị đẩy mãi về cuối hàng đợi
+        # khi ngày mới liên tục được thêm vào và mỗi lần chạy chỉ dịch được `toi_da` tin.
+        uu_tien = [d for d in _doc_ngay_cho_dich(thu_muc) if d in cac_ngay]
+        cac_ngay = uu_tien + [d for d in cac_ngay if d not in uu_tien]
         ngay_goi, ban_sua, cho_dich = {}, set(), []   # cho_dich: [(ngay, it, can_td, can_tt)]
         for ngay in cac_ngay:
             goi = _doc_json(os.path.join(thu_muc, f"{ngay}.json"), None)
@@ -140,10 +176,11 @@ def dich_kho_luu_tru(goi_gemini, toi_da=200, kich_thuoc_lo=25, gioi_han_giay=420
                             and not co_tieng_viet(it.get("title"))):
                         it["title_en"] = _lam_sach(it.get("title"), 400)
                         ban_sua.add(ngay)
-                    # "summary_en" cũ mà vẫn là tiếng Việt (bản dịch hỏng từ trước): coi như chưa có để dịch lại.
-                    if (it.get("summary_en") or "").strip() and ty_le_tieng_viet(it.get("summary_en")) > 0.15:
-                        it.pop("summary_en", None)
-                        ban_sua.add(ngay)
+                    # Bản dịch cũ hỏng (rỗng, hoặc vẫn là tiếng Việt): bỏ đi để dịch lại, đừng để nằm mãi.
+                    for khoa in ("title_en", "summary_en"):
+                        if (it.get(khoa) or "").strip() and not _da_co_ban_dich(it, khoa):
+                            it.pop(khoa, None)
+                            ban_sua.add(ngay)
                     can_td, can_tt = _can_dich(it)
                     if can_tt and _tom_tat_yeu(it.get("summary")):
                         it["summary_en"] = TOM_TAT_KHONG_CO_EN        # tóm tắt yếu: dùng câu cố định, không gọi Gemini
@@ -187,9 +224,20 @@ def dich_kho_luu_tru(goi_gemini, toi_da=200, kich_thuoc_lo=25, gioi_han_giay=420
             if loi_lien_tiep >= toi_da_loi_lien_tiep:
                 print(f"  ⚠️ {loi_lien_tiep} lô liên tiếp không dịch được -> dừng, thử lại ở lần chạy sau.")
                 break
-        thong_ke["con_lai"] = sum(
-            1 for (_, it, td, tt) in cho_dich if (td and "title_en" not in it) or (tt and "summary_en" not in it)
-        )
+        # Tin vẫn thiếu bản dịch sau lần này (API lỗi, lô bị bỏ...) được ghi lại để lần chạy sau
+        # xử lý TRƯỚC, thay vì xếp sau hàng trăm tin mới và có thể không bao giờ tới lượt.
+        con_thieu = [
+            ngay for (ngay, it, td, tt) in cho_dich
+            if (td and not _da_co_ban_dich(it, "title_en")) or (tt and not _da_co_ban_dich(it, "summary_en"))
+        ]
+        thong_ke["con_lai"] = len(con_thieu)
+        if con_thieu:
+            try:
+                with open(_duong_dan_cho_dich(thu_muc), "w", encoding="utf-8") as f:
+                    json.dump({"ngay": sorted(set(con_thieu)), "cap_nhat": time.strftime("%Y-%m-%d %H:%M")},
+                              f, ensure_ascii=False)
+            except Exception as e:
+                print(f"  ⚠️ Không ghi được danh sách chờ dịch: {e}")
     except Exception as e:                                  # không để lỗi dịch làm hỏng quy trình chính
         print(f"  ⚠️ Bỏ qua bước dịch do lỗi: {e}")
     print(
