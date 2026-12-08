@@ -300,6 +300,26 @@ python -m tools.don_kho --don-pdf --giu-ngay 60           # giữ PDF 60 ngày g
   để dựng lại từ dữ liệu. Nhờ vậy mỗi lần deploy không còn upload gần 100 MB.
 * `tools/kiem_tra_kho.py` chặn trên CI khi vượt 700 file PDF / 120 MB / 400 KB mỗi ngày.
 
+### Kho lạnh PDF — PDF cũ vẫn tải được (`tools/kho_lanh.py`)
+
+Dọn PDF khỏi Git **không có nghĩa là độc giả mất báo cáo cũ**. Trước khi xoá, PDF được đưa lên
+**GitHub Release** theo tháng (`pdf-YYYY-MM`):
+
+```bash
+python -m tools.khoi_phuc_pdf              # lấy lại PDF đã dọn TỪ LỊCH SỬ GIT (bản gốc, không dựng lại)
+python -m tools.kho_lanh --luu-tru         # đóng gói theo tháng + upload Release + ghi sổ
+python -m tools.kho_lanh --kiem-tra-link   # kiểm chứng mọi URL trong sổ đều có asset thật
+python -m tools.kho_lanh --nap-lai         # tải toàn bộ PDF đã lưu trữ về docs/pdf
+```
+
+* Sổ `docs/data/_pdf_luu_tru.json` ghi: tháng nào, ngày nào, tên file nào, URL tải.
+* Trang web nạp sổ này và **hiện nút `Lưu trữ` thay cho “Chưa có bản PDF”** → bấm là tải được báo
+  cáo của ngày cũ, mở trên GitHub.
+* `tools/khoi_phuc_pdf.py` lấy lại đúng **bản gốc** đã phát hành từ lịch sử Git (không dựng lại),
+  dùng `git log --diff-filter=D` + `git show <commit>^:<path>`.
+* Thứ tự trong `don_kho.yml` được sắp để **lưu trữ trước, xoá sau** — không bao giờ có ngày nào
+  mất PDF mà chưa có bản lưu trữ, và bước `--kiem-tra-link` chặn workflow nếu link không sống.
+
 ---
 
 ## 6. Tự động hoá (GitHub Actions)
@@ -310,7 +330,8 @@ python -m tools.don_kho --don-pdf --giu-ngay 60           # giữ PDF 60 ngày g
 | `dich_bu_tieng_anh.yml` | Chạy tay | Dịch bù số lớn tin cũ (`dich_bu.py`) → commit `docs/data` → deploy Pages |
 | `xuat_bu_pdf.yml` | Chạy tay | Xuất bù PDF tiếng Anh / song ngữ cho khoảng ngày → commit `docs/` → deploy Pages |
 | `ci.yml` | Mọi pull request + push lên `main` | Chạy 74 test giao diện + 99 test Python + soát kho thật + kiểm tra "kho gọn". **Không** gọi AI, không cần secret. |
-| `don_kho.yml` | Theo lịch (thứ Hai 03:00 UTC) + chạy tay | Gộp tin trùng nội dung; giữ PDF 60 ngày gần nhất, cũ hơn thì dọn khỏi Git (dữ liệu bản tin giữ nguyên, PDF dựng lại được). Chạy `pytest` + soát kho lại trước khi commit. |
+| `don_kho.yml` | Theo lịch (thứ Hai 03:00 UTC) + chạy tay | **Lưu trữ PDF cũ lên Release trước**, rồi mới dọn khỏi Git (giữ 60 ngày trong `docs/pdf`); gộp tin trùng nội dung. Chạy `pytest` + soát kho + kiểm chứng link trước khi commit. |
+| `kho_lanh.yml` | Chạy tay | Đưa PDF cũ lên GitHub Release theo tháng, ghi sổ `_pdf_luu_tru.json`, kiểm chứng link. Dùng khi cần lưu trữ bù hoặc dựng lại kho lạnh. |
 | `canh_bao_that_bai.yml` | Khi một trong các workflow trên kết thúc | Tự mở Issue (nhãn `canh-bao-tu-dong`) kèm log + cách xử lý khi workflow đỏ; **tự đóng** khi chạy thành công trở lại. |
 
 Quy tắc chịu lỗi: một nguồn tin lỗi, một lần gọi Gemini lỗi, một ngôn ngữ PDF lỗi, Drive lỗi hay

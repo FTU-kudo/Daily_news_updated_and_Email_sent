@@ -643,6 +643,10 @@
   .pdflink:hover svg { color: var(--color-brand); }
   .pdflink.is-busy { opacity: 0.6; pointer-events: none; }
   span.pdflink { color: var(--color-text-faint); background: transparent; border-style: dashed; cursor: default; }
+  /* PDF đã chuyển sang kho lưu trữ (GitHub Release): vẫn bấm tải được, chỉ khác tông màu */
+  .pdflink.is-archive { color: var(--color-text-secondary); }
+  .pdflink.is-archive .code { color: var(--color-text-faint); }
+  .pdflink.is-archive:hover { color: var(--color-brand); background: var(--color-brand-soft); border-color: var(--color-brand); }
   span.pdflink .code { font-size: var(--text-2xs); font-weight: var(--weight-regular); letter-spacing: 0; }
   span.pdflink svg { color: var(--color-text-faint); }
   .pdfmsg { flex: 1 0 100%; margin: 0; font-size: var(--text-sm); line-height: var(--leading-normal); }
@@ -1362,7 +1366,9 @@ const I18N = {
     stale_body: function (gio) { return "Bản mới nhất hiện có là bản lúc " + gio + ". Bản tin thường được cập nhật vào khoảng 8 giờ sáng và 17 giờ chiều mỗi ngày."; },
     pdf_title: "Báo cáo PDF", pdf_sub: function (d) { return "Bản tin ngày " + d + " · 3 phiên bản"; },
     dl_vi: "Tiếng Việt", dl_en: "Tiếng Anh", dl_bi: "Song ngữ",
-    dl_na: "Chưa có",
+    dl_na: "Chưa có bản PDF",
+    dl_archive: "Lưu trữ",
+    dl_archive_hint: function (d) { return "Báo cáo ngày " + d + " nằm trong kho lưu trữ — mở trên GitHub"; },
     dl_busy: "Đang mở tệp…",
     dl_ok: "Tệp đang mở ở tab mới. Nếu không thấy, hãy kiểm tra trình chặn cửa sổ bật lên.",
     dl_err: "Không mở được tệp.",
@@ -1476,6 +1482,8 @@ const I18N = {
     pdf_title: "PDF report", pdf_sub: function (d) { return "Briefing for " + d + " · 3 editions"; },
     dl_vi: "Vietnamese", dl_en: "English", dl_bi: "Bilingual",
     dl_na: "Not available",
+    dl_archive: "Archive",
+    dl_archive_hint: function (d) { return "Report for " + d + " is in the archive — opens on GitHub"; },
     dl_busy: "Opening the file…",
     dl_ok: "The file is opening in a new tab. If nothing happens, check your pop-up blocker.",
     dl_err: "Could not open the file.",
@@ -2126,6 +2134,9 @@ function dayHead(date) {
 
 /* ------------------------------ PDF ------------------------------ */
 /* Đường dẫn: index.json → reports[phiên][ngôn ngữ]; tự lùi về khóa cũ "pdfs" (tiếng Việt). */
+/* PDF của một ngày. Nếu file đã được chuyển sang "kho lạnh" (GitHub Release) thì trả về
+   link tải trực tiếp kèm cờ `khoLanh: true` — độc giả vẫn tải được báo cáo của ngày cũ.
+   Xem tools/kho_lanh.py và docs/data/_pdf_luu_tru.json. */
 function pdfCho(date) {
   const inf = state.info[date] || {};
   const reports = inf.reports || {};
@@ -2141,7 +2152,37 @@ function pdfCho(date) {
       if (/^pdf\/[\w.-]+\.pdf$/.test(path || "")) { out[lang] = { href: path, ed: e }; return; }
     }
   });
+  // Chưa có file trong repo: thử kho lạnh (Release) trước khi báo "không có".
+  const khongCo = ["vi", "en", "bilingual"].filter(function (lg) { return !out[lg]; });
+  if (khongCo.length) {
+    const lanh = khoLanhCua(date);
+    khongCo.forEach(function (lg) {
+      const url = lanh[lg];
+      if (url) out[lg] = { href: url, ed: want[0] || "", khoLanh: true };
+    });
+  }
   return out;
+}
+
+/* Link PDF của ngày đã chuyển sang kho lạnh, đọc từ data/_pdf_luu_tru.json (nạp một lần).
+   Trả về {vi, en, bilingual} hoặc {} nếu ngày đó không có trong kho lạnh. */
+let KHO_LANH = null;
+function khoLanhCua(date) {
+  const ra = {};
+  const thang = String(date).slice(0, 7);
+  const muc = KHO_LANH && KHO_LANH[thang];
+  if (!muc || !muc.url) return ra;
+  const ngay = muc.ngay || [];
+  if (ngay.indexOf(date) === -1) return ra;      // ngày không nằm trong kho lạnh
+  const duoi = { vi: "", en: "-en", bilingual: "-bi" };
+  ["vi", "en", "bilingual"].forEach(function (lg) {
+    // Tên file thật trong Release (ưu tiên file có trong danh sách đã lưu)
+    const ds = muc.file || [];
+    const khoa = new RegExp("^" + date + "-(sang|chieu)" + duoi[lg].replace("-", "\\-") + "\\.pdf$");
+    const ten = ds.filter(function (x) { return khoa.test(x); })[0];
+    if (ten) ra[lg] = muc.url.replace("{file}", ten);
+  });
+  return ra;
 }
 
 const DL_LOAI = [["vi", "dl_vi"], ["en", "dl_en"], ["bilingual", "dl_bi"]];
@@ -2152,8 +2193,16 @@ function pdfCard(date) {
   const links = DL_LOAI.map(function (d) {
     const lang = d[0], label = t(d[1]);
     if (!co[lang]) {
+      // Ngày cũ chưa lưu trữ: nói rõ là "dựng theo yêu cầu", không để cảm giác trang hỏng
       return '<span class="pdflink is-na" title="' + esc(label + " · " + t("dl_na")) + '">' + esc(label) +
         '<span class="code">' + esc(t("dl_na")) + "</span></span>";
+    }
+    if (co[lang].khoLanh) {
+      // PDF đã chuyển sang kho lưu trữ: link vẫn tải được, chỉ khác là tải từ Release
+      return '<a class="pdflink is-archive" data-pdf="' + esc(co[lang].href) + '" href="' + esc(co[lang].href) +
+        '" target="_blank" rel="noopener" title="' + esc(label) + " · " + esc(t("dl_archive_hint", fmtDate(date))) + '">' +
+        esc(label) + '<span class="code">' + esc(t("dl_archive")) + "</span>" +
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg></a>';
     }
     return '<a class="pdflink" data-pdf="' + esc(co[lang].href) + '" href="' + esc(co[lang].href) +
       '" target="_blank" rel="noopener" title="' + esc(label) + " · " + esc(t("pdf_sub", fmtDate(date))) + '">' +
@@ -2665,6 +2714,12 @@ async function init() {
   applyStatic();
   $("sidelist").innerHTML = skeletonSide();
   $("main").innerHTML = skeletonMain();
+  // Kho lạnh PDF: file của ngày cũ nằm trong GitHub Release (xem tools/kho_lanh.py).
+  // Không có file này cũng không sao — khi đó chỉ hiện "Chưa có bản PDF" như trước.
+  try {
+    const lanh = await fetchJson("data/_pdf_luu_tru.json", { cache: "no-cache" });
+    KHO_LANH = (lanh && lanh.da_luu_tru) || {};
+  } catch (e) { KHO_LANH = {}; }
   try {
     const idx = await fetchJson("data/index.json", { cache: "no-cache" });
     (idx.days || []).forEach(function (d) { state.info[d.date] = d; });
