@@ -162,6 +162,22 @@ def _tom_tat_loi_api(s):
     return s.startswith("lỗi") or "không thể dịch" in s
 
 
+def gop_tin_trung(items):
+    """Gộp tin TRÙNG NỘI DUNG trong cùng một mục (thường là cùng tin xuất hiện ở cả hai phiên).
+
+    Giữ tin cũ hơn (đứng trước), bổ sung chỗ trống từ bản sao rồi bỏ bản sao. Không bao giờ gộp
+    hai tin có tóm tắt dài mà lệch nhau (xem tools/don_kho._la_ban_sao). Lỗi import không được
+    làm hỏng pipeline: khi đó trả về nguyên danh sách.
+    """
+    if len(items) < 2:
+        return items
+    try:
+        from tools.don_kho import gop_theo_nhom
+    except Exception:
+        return items
+    return gop_theo_nhom(items)[0]
+
+
 def _khoa_tin(it):
     """Khóa nhận diện 1 tin: ưu tiên link, nếu không có thì dùng tiêu đề."""
     link = (it.get("link") or "").strip()
@@ -215,7 +231,7 @@ def gop_ban_tin(cu, moi_theo_muc, ed, gio_hien_thi, ngay):
                 moi["ed"] = ed
                 them.append(moi)
                 chi_muc[k] = moi
-        items = them + da_co          # tin mới nhất xếp trước
+        items = gop_tin_trung(them + da_co)   # tin mới nhất xếp trước, đã gộp bản trùng trong mục
         if items:
             cac_muc.append({"id": id_muc, "group": nhom, "title": ten, "items": items})
 
@@ -334,6 +350,12 @@ def xay_lai_index():
             continue
         _migrar_pdf_cu(ngay, goi)
         so_tin = sum(len(m.get("items", [])) for m in goi.get("sections", []))
+        # Số tin theo từng phiên: trang web dùng để chỉ bật nút Sáng/Chiều khi phiên đó có tin thật
+        ed_counts = {e: 0 for e in THU_TU_PHIEN}
+        for m in goi.get("sections", []):
+            for it in m.get("items", []):
+                if it.get("ed") in ed_counts:
+                    ed_counts[it["ed"]] += 1
         eds = list((goi.get("editions") or {}).keys()) or [phien_tu_gio(goi.get("generated_at", ""))]
         pdfs = {e: f"pdf/{ngay}-{e}.pdf" for e in THU_TU_PHIEN if os.path.exists(_file_pdf(ngay, e))}
         # Báo cáo theo ngôn ngữ: {"sang": {"vi": "pdf/...", "en": "pdf/...", "bilingual": "pdf/..."}}
@@ -349,6 +371,7 @@ def xay_lai_index():
                 "count": so_tin,
                 "editions": [e for e in THU_TU_PHIEN if e in eds],
                 "generated": goi.get("generated_at", ""),
+                "ed_counts": ed_counts,
                 "pdfs": pdfs,          # bản tiếng Việt (giữ nguyên khóa cũ cho trang web cũ)
                 "reports": reports,    # đủ 3 ngôn ngữ
             }

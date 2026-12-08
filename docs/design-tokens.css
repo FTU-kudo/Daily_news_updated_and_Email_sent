@@ -178,6 +178,9 @@
   --sidebar-w:     240px;
   --rail-w:        300px;
   --gutter:        var(--space-12);
+  /* Song ngữ: số dòng tiêu đề lớn nhất của cặp VI/EN. biHtml() ghi đè giá trị này
+     cho từng tin (style inline), đây chỉ là mặc định để CSS không tham chiếu biến lạ. */
+  --bi-head-lines: 1;
   --bar-h:         64px;
   /* Chiều cao hai thanh dính (masthead + thanh tìm kiếm); JS cập nhật lại khi cần. */
   --stack-h:       168px;
