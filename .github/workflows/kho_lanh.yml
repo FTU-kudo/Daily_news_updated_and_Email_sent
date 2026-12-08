@@ -27,6 +27,9 @@ jobs:
       contents: write        # tạo Release + upload asset + commit sổ
       pages: write           # deploy lại web để độc giả thấy ngay
       id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy1.outputs.page_url }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
