@@ -7,6 +7,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch: {}
+  # Lưới an toàn: commit do bot đẩy lên (GITHUB_TOKEN) KHÔNG kích hoạt workflow push
+  # (GitHub chặn vòng lặp workflow). Deploy lại mỗi ngày để nếu có lần nào bị lỡ,
+  # trang web vẫn tự cập nhật trong vòng 24 giờ. Chỉ upload lại docs/, không tốn gì.
+  schedule:
+    - cron: "0 4 * * *"        # 04:00 UTC = 11:00 giờ VN
 
 concurrency:
   group: pages
@@ -33,6 +38,7 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: docs
+          # (docs/ gồm index.html + data/ + pdf/, đúng thư mục Pages đang phục vụ)
 
       # GitHub đôi khi báo "No artifacts named github-pages were found" ngay sau khi
       # upload xong (artifact chưa kịp hiện), dù gói đã có trong run. Thử lại vài lần

@@ -16,7 +16,7 @@ on:
   workflow_call: {}
 
 concurrency:
-  group: kho-lanh
+  group: pages          # dùng chung nhóm với workflow deploy để không deploy chồng nhau
   cancel-in-progress: false
 
 jobs:
@@ -25,6 +25,8 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write        # tạo Release + upload asset + commit sổ
+      pages: write           # deploy lại web để độc giả thấy ngay
+      id-token: write
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -68,14 +70,42 @@ jobs:
         run: python -u -m tools.kho_lanh --kiem-tra-link
 
       - name: Luu so kho lanh
+        id: luu
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add docs/data/_pdf_luu_tru.json
           if git diff --cached --quiet; then
             echo "So kho lanh khong doi."
+            echo "co_thay_doi=false" >> "$GITHUB_OUTPUT"
           else
             git commit -m "Cap nhat so kho lanh PDF $(date -u +%Y-%m-%d)"
             git pull --rebase origin ${{ github.ref_name }}
             git push origin HEAD:${{ github.ref_name }}
+            echo "co_thay_doi=true" >> "$GITHUB_OUTPUT"
           fi
+
+      # Push bằng GITHUB_TOKEN KHÔNG kích hoạt workflow "Trien khai web khi docs thay doi"
+      # (GitHub chặn vòng lặp workflow), nên phải tự deploy ở đây — nếu không, sổ kho lạnh
+      # đã đổi trên main mà trang web vẫn phục vụ bản cũ (sự cố 08/12).
+      - name: Dong goi lai trang web
+        if: steps.luu.outputs.co_thay_doi == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs
+
+      # GitHub đôi khi báo "No artifacts named github-pages were found" ngay sau khi
+      # upload (artifact chưa kịp hiện), nên thử lại một lần.
+      - name: Trien khai len GitHub Pages
+        if: steps.luu.outputs.co_thay_doi == 'true'
+        id: deploy1
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Cho goi trang hien ra
+        if: steps.luu.outputs.co_thay_doi == 'true' && steps.deploy1.outcome == 'failure'
+        run: sleep 20
+
+      - name: Trien khai len GitHub Pages (thu lai)
+        if: steps.luu.outputs.co_thay_doi == 'true' && steps.deploy1.outcome == 'failure'
+        uses: actions/deploy-pages@v4
