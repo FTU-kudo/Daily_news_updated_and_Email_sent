@@ -561,6 +561,14 @@
     color: var(--color-text-muted);
     transition: color var(--dur-fast) var(--ease-out);
   }
+  /* Giờ của phiên nằm sát số tin để "Buổi sáng 70 · 10:06" đọc như một cụm */
+  .segment__t {
+    font-family: var(--font-mono); font-size: var(--text-2xs);
+    font-variant-numeric: tabular-nums; color: var(--color-text-faint);
+    transition: color var(--dur-fast) var(--ease-out);
+  }
+  .segment[aria-current="page"] .segment__t { color: var(--color-on-brand); opacity: 0.8; }
+  .segment:not([aria-disabled="true"]):hover .segment__t { color: var(--color-text-muted); }
   .segment[aria-current="page"] {
     background: var(--color-brand); border-color: var(--color-brand);
     color: var(--color-on-brand); font-weight: var(--weight-semi);
@@ -573,13 +581,65 @@
     color: var(--color-text-faint); background: transparent; cursor: default; pointer-events: none;
   }
   .segment[aria-disabled="true"] .segment__n { color: var(--color-text-faint); }
-  /* Gộp "giờ cập nhật từng phiên" + "câu giải thích phiên" vào một dòng phụ */
-  .daymeta {
+  /* Câu dẫn của ngày: một câu liền mạch thay cho các mẩu rời rạc kiểu "Bản sáng cập nhật 10:06 ·
+     Bản chiều cập nhật 16:32". Giờ cụ thể vẫn còn, nhưng nằm trong chú thích của từng nút phiên. */
+  .daylead {
     margin: var(--space-3) 0 0;
-    font-size: var(--text-base); line-height: var(--leading-normal);
+    max-width: 62ch;
+    font-family: var(--font-serif);
+    font-size: var(--text-md); line-height: var(--leading-relaxed);
+    color: var(--color-text-secondary);
+  }
+  .daylead b {
+    font-family: var(--font-sans); font-weight: var(--weight-semi);
+    color: var(--color-text-primary); font-variant-numeric: tabular-nums;
+  }
+  /* Dải dẫn đường: 3 tin đáng chú ý đầu tiên, để người đọc có chỗ bắt đầu */
+  .startpath {
+    margin: 0 0 var(--space-5);
+    padding: var(--space-4) var(--space-5);
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-lg);
+  }
+  .startpath__title {
+    margin: 0 0 var(--space-3);
+    font-family: var(--font-sans);
+    font-size: var(--text-2xs); font-weight: var(--weight-semi);
+    letter-spacing: var(--tracking-caps); text-transform: uppercase;
     color: var(--color-text-muted);
   }
-  .daymeta__sep { padding: 0 var(--space-1); color: var(--color-text-faint); }
+  .startpath__list { margin: 0; padding: 0; list-style: none; counter-reset: sp; }
+  .startpath__list li {
+    position: relative; padding: var(--space-2) 0 var(--space-2) var(--space-5);
+    border-top: 1px solid var(--color-border-subtle);
+    counter-increment: sp;
+  }
+  .startpath__list li:first-child { border-top: 0; padding-top: 0; }
+  .startpath__list li::before {
+    content: counter(sp);
+    position: absolute; left: 0; top: var(--space-2);
+    font-family: var(--font-mono); font-size: var(--text-2xs); color: var(--color-gold);
+  }
+  .startpath__list li:first-child::before { top: 0; }
+  .startpath__list a {
+    display: block;
+    font-family: var(--font-serif); font-size: var(--text-base); font-weight: var(--weight-medium);
+    line-height: 1.4; color: var(--color-text-primary); text-decoration: none;
+  }
+  .startpath__list a:hover { color: var(--color-link); text-decoration: underline; text-underline-offset: 2px; }
+  .startpath__meta { display: block; margin-top: 2px; font-size: var(--text-2xs); color: var(--color-text-faint); }
+  /* Thanh tiến độ đọc: cho biết còn bao xa tới hết bản tin */
+  .readbar {
+    position: fixed; left: 0; right: 0; top: 0; height: 2px;
+    z-index: calc(var(--z-header) + 1);
+    background: var(--color-brand);
+    transform: scaleX(0); transform-origin: 0 50%;
+    transition: transform 80ms linear;
+    pointer-events: none;
+  }
+  @media (prefers-reduced-motion: reduce) { .readbar { transition: none; } }
+  @media print { .readbar { display: none; } }
   /* Chú thích phiên nằm ở cột phải, cỡ nhỏ hơn để không kéo cao đầu ngày */
   .daynote {
     margin: 0;
@@ -1247,6 +1307,8 @@
   </p>
 </div>
 
+<div class="readbar" id="readbar" aria-hidden="true"></div>
+
 <div class="scrim" id="scrim" hidden></div>
 
 <div class="shell">
@@ -1320,7 +1382,7 @@ const I18N = {
     tagline: "Tin kinh tế · tài chính · doanh nghiệp",
     ph: "Tìm theo tiêu đề, nội dung hoặc nguồn tin…", aria_q: "Tìm kiếm tin",
     btn_search: "Tìm kiếm", btn_filter: "Lọc tin", btn_apply: "Xem kết quả", btn_clear: "Xóa bộ lọc",
-    filter_title: "Lọc tin", lbl_source: "Nguồn tin", opt_all: "Tất cả nguồn",
+    filter_title: "Lọc tin", lbl_source: "Nguồn tin", opt_all: "Tất cả nguồn", chip_sec: "Mục",
     "opt_trong-nuoc": "Điểm tin vĩ mô & doanh nghiệp", opt_cafef: "CafeF", opt_cafebiz: "CafeBiz",
     "opt_quoc-te": "Điểm tin vĩ mô toàn cầu", opt_mediastack: "Mediastack",
     lbl_ed: "Phiên cập nhật", opt_ed_all: "Cả ngày", opt_sang: "Buổi sáng", opt_chieu: "Buổi chiều",
@@ -1340,8 +1402,27 @@ const I18N = {
     meta_filtered: function (shown, total, parts) {
       return shown + " trên " + total + " tin" + (parts.length ? " · " + parts.join(" · ") : "");
     },
-    meta_sang_time: function (g) { return "Bản sáng cập nhật " + g; },
-    meta_chieu_time: function (g) { return "Bản chiều cập nhật " + g; },
+    /* Câu dẫn của ngày — viết như người kể, không phải nhãn máy móc.
+       Mọi con số đều lấy từ dữ liệu, không thêm bớt. */
+    lead_ngay: function (n, g) {
+      return "Hôm nay có <b>" + n + "</b> tin, phần lớn cập nhật trong bản chiều lúc <b>" + g + "</b>.";
+    },
+    lead_sang: function (n, g) {
+      return "Bản sáng lúc <b>" + g + "</b> gồm <b>" + n + "</b> tin vừa ghi nhận.";
+    },
+    lead_chieu: function (n, g, nSang, gSang) {
+      return "Bản chiều lúc <b>" + g + "</b> có <b>" + n + "</b> tin mới" +
+        (nSang ? " — bản sáng (" + gSang + ") vẫn xem được ở nút bên trên với <b>" + nSang + "</b> tin." : ".");
+    },
+    lead_filtered: function (shown, total, what) {
+      return "Đang lọc theo " + what + ": <b>" + shown + "</b> trong <b>" + total + "</b> tin của ngày.";
+    },
+    /* Dải dẫn đường */
+    start_title: "Bắt đầu từ đâu",
+    start_meta: function (n) { return "3 tin đáng chú ý trong " + n + " tin của ngày"; },
+    /* Nhãn trạng thái của nút phiên + chú thích đầy đủ khi rê chuột */
+    seg_count: function (n) { return n + " tin"; },
+    seg_tip: function (ten, n, g) { return ten + " · " + n + " tin" + (g ? " · cập nhật lúc " + g : " · chưa cập nhật"); },
     note_all: "Bản tin trong ngày tổng hợp thông tin từ cả hai lần cập nhật sáng và chiều. Mỗi bài đều có nhãn phiên cập nhật.",
     note_sang: function (g) { return "Chỉ gồm các tin ghi nhận trong phiên sáng" + (g ? " (cập nhật lúc " + g + ")" : "") + "."; },
     note_chieu: function (g, hasSang) {
@@ -1367,6 +1448,10 @@ const I18N = {
       '<span class="legend__ed"><span class="edbadge is-on edbadge--chieu">C</span><span class="legend__dim">chiều</span></span>',
     ticker_stories: function (n) { return n + " tin trong ngày"; },
     ticker_sources: function (n) { return n + " nguồn tin"; },
+    ticker_src_key: "Nguồn tin",
+    ticker_read: "Đọc hết", ticker_unit_min: "phút",
+    ticker_unit_story: "tin",
+    ticker_unit_source: "báo & trang tin",
     ticker_trong_nuoc: function (n) { return "Trong nước " + n; },
     ticker_quoc_te: function (n) { return "Quốc tế " + n; },
     ticker_sang: function (n) { return "Sáng " + n; },
@@ -1374,7 +1459,7 @@ const I18N = {
     quick_title: "Chuyên mục",
     rail_title: "Công cụ",
     takeaways_title: "Tóm tắt nhanh trong ngày",
-    takeaways_note: function (n) { return n + " dòng đầu của bản tin, chọn theo dung lượng tóm tắt."; },
+    takeaways_note: function (n) { return "Bốn tin mở đầu bản tin — đọc nhanh chỗ này rồi đi sâu vào từng mục."; },
     takeaways_empty: "Chưa có tin phù hợp để tóm tắt.",
     pdf_size: function (kb) { return kb >= 1024 ? (kb / 1024).toFixed(1) + " MB" : kb + " KB"; },
     read_original: "Đọc bài gốc",
@@ -1435,7 +1520,7 @@ const I18N = {
     tagline: "Economy · Finance · Corporate News",
     ph: "Search headlines, summaries or sources…", aria_q: "Search news",
     btn_search: "Search", btn_filter: "Filters", btn_apply: "Show results", btn_clear: "Clear filters",
-    filter_title: "Filters", lbl_source: "Source", opt_all: "All sources",
+    filter_title: "Filters", lbl_source: "Source", opt_all: "All sources", chip_sec: "Section",
     "opt_trong-nuoc": "Vietnam macro & corporate", opt_cafef: "CafeF", opt_cafebiz: "CafeBiz",
     "opt_quoc-te": "Global macro", opt_mediastack: "Mediastack",
     lbl_ed: "Edition", opt_ed_all: "Full day", opt_sang: "Morning", opt_chieu: "Afternoon",
@@ -1455,8 +1540,23 @@ const I18N = {
     meta_filtered: function (shown, total, parts) {
       return shown + " of " + total + (parts.length ? " · " + parts.join(" · ") : "");
     },
-    meta_sang_time: function (g) { return "Morning edition updated " + g; },
-    meta_chieu_time: function (g) { return "Afternoon edition updated " + g; },
+    lead_ngay: function (n, g) {
+      return "That day brought <b>" + n + "</b> stories, most of them in the afternoon edition at <b>" + g + "</b>.";
+    },
+    lead_sang: function (n, g) {
+      return "The morning edition at <b>" + g + "</b> carries <b>" + n + "</b> stories.";
+    },
+    lead_chieu: function (n, g, nSang, gSang) {
+      return "The afternoon edition at <b>" + g + "</b> adds <b>" + n + "</b> new stories" +
+        (nSang ? " — the morning edition (" + gSang + ") is still one click away with <b>" + nSang + "</b> stories." : ".");
+    },
+    lead_filtered: function (shown, total, what) {
+      return "Filtered by " + what + ": <b>" + shown + "</b> of <b>" + total + "</b> stories that day.";
+    },
+    start_title: "Where to start",
+    start_meta: function (n) { return "3 stories worth your time out of " + n; },
+    seg_count: function (n) { return n + (n === 1 ? " story" : " stories"); },
+    seg_tip: function (ten, n, g) { return ten + " · " + n + (n === 1 ? " story" : " stories") + (g ? " · updated " + g : " · not published yet"); },
     note_all: "The daily briefing combines both updates — morning and afternoon. Every story is tagged with the edition it came from.",
     note_sang: function (g) { return "Stories recorded in the morning edition" + (g ? " (updated " + g + ")" : "") + "."; },
     note_chieu: function (g, hasSang) {
@@ -1482,6 +1582,10 @@ const I18N = {
       '<span class="legend__ed"><span class="edbadge is-on edbadge--chieu">A</span><span class="legend__dim">afternoon</span></span>',
     ticker_stories: function (n) { return n + " stories today"; },
     ticker_sources: function (n) { return n + " sources"; },
+    ticker_src_key: "Sources",
+    ticker_read: "Read time", ticker_unit_min: "min",
+    ticker_unit_story: "stories",
+    ticker_unit_source: "outlets",
     ticker_trong_nuoc: function (n) { return "Domestic " + n; },
     ticker_quoc_te: function (n) { return "World " + n; },
     ticker_sang: function (n) { return "Morning " + n; },
@@ -1489,7 +1593,7 @@ const I18N = {
     quick_title: "Sections",
     rail_title: "Tools",
     takeaways_title: "Key takeaways",
-    takeaways_note: function (n) { return "First " + n + " lines of the briefing, picked by summary length."; },
+    takeaways_note: function (n) { return "The first four stories of the briefing — skim these, then dive into the sections."; },
     takeaways_empty: "No story available for a summary yet.",
     pdf_size: function (kb) { return kb >= 1024 ? (kb / 1024).toFixed(1) + " MB" : kb + " KB"; },
     read_original: "Read original",
@@ -1826,6 +1930,19 @@ function demNguon(data) {
   return Object.keys(set).length;
 }
 
+/* Thời lượng đọc ước tính: đếm chữ thật của tiêu đề + tóm tắt trong ngày,
+   chia theo tốc độ đọc 200 chữ/phút. Chỉ để định hướng, không phải số liệu bịa. */
+function phutDoc(data) {
+  let chu = 0;
+  ((data && data.sections) || []).forEach(function (s0) {
+    (s0.items || []).forEach(function (it) {
+      chu += String(it.title || "").split(/\s+/).length;
+      chu += String(it.summary || "").split(/\s+/).length;
+    });
+  });
+  return Math.max(1, Math.round(chu / 200));
+}
+
 function tickerMetrics(data) {
   const n = data._n || { sang: 0, chieu: 0 };
   const total = n.sang + n.chieu;
@@ -1833,13 +1950,14 @@ function tickerMetrics(data) {
     const s = (data.sections || []).filter(function (x) { return x.id === id; })[0];
     return s ? s.items.length : 0;
   };
+  // Mỗi ô đọc thành một cụm "nhãn · số · đơn vị". Không lặp lại ô sáng/chiều nữa:
+  // giờ và số tin của từng phiên đã nằm ngay trong nút chọn phiên ở đầu ngày.
   return [
-    { k: t("seg_day"), v: total, sub: t("count_items", total), tone: "" },
-    { k: t("quick_title"), v: demNguon(data), sub: t("ticker_sources", demNguon(data)), tone: "" },
-    { k: t("seg_sang"), v: n.sang, sub: gioPhien(data.editions || {}, "sang") || t("no_update"), tone: "" },
-    { k: t("seg_chieu"), v: n.chieu, sub: gioPhien(data.editions || {}, "chieu") || t("no_update"), tone: "" },
-    { k: t("opt_trong-nuoc"), v: theoSection("trong-nuoc"), sub: t("ticker_trong_nuoc", theoSection("trong-nuoc")), tone: "" },
-    { k: t("opt_quoc-te"), v: theoSection("quoc-te"), sub: t("ticker_quoc_te", theoSection("quoc-te")), tone: "quoc-te" },
+    { k: t("seg_day"), v: total, sub: t("ticker_unit_story"), tone: "" },
+    { k: t("ticker_read"), v: phutDoc(data), sub: t("ticker_unit_min"), tone: "" },
+    { k: t("opt_trong-nuoc"), v: theoSection("trong-nuoc"), sub: t("ticker_unit_story"), tone: "" },
+    { k: t("opt_quoc-te"), v: theoSection("quoc-te"), sub: t("ticker_unit_story"), tone: "quoc-te" },
+    { k: t("ticker_src_key"), v: demNguon(data), sub: t("ticker_unit_source"), tone: "" },
   ];
 }
 
@@ -2086,10 +2204,14 @@ function sessions(date, has, n, countFiltered) {
   ];
   const segs = defs.map(function (d) {
     const on = state.ed === d[0];
-    const inner = esc(d[1]) + '<span class="segment__n num">' + esc(String(d[2])) + "</span>";
+    // Giờ của phiên nằm ngay cạnh số tin: "Buổi sáng 70 · 10:06" đọc như một cụm,
+    // không còn mẩu rời "Bản sáng cập nhật 10:06" ở dòng dưới.
+    const inner = esc(d[1]) + '<span class="segment__n num">' + esc(String(d[2])) + "</span>" +
+      (d[3] ? '<span class="segment__t num">' + esc(d[3]) + "</span>" : "");
+    const tip = t("seg_tip", d[1], d[2], d[3]);
     if (d[4]) {
       return '<a class="segment" aria-current="' + (on ? "page" : "false") + '" href="' + dayHref(date, d[0]) +
-        '" title="' + esc(d[1] + " · " + t("count_items", d[2])) + '">' + inner + "</a>";
+        '" title="' + esc(tip) + '">' + inner + "</a>";
     }
     return '<span class="segment" aria-disabled="true" title="' + esc(d[1] + " · " + t("seg_none")) + '">' + inner + "</span>";
   }).join("");
@@ -2107,15 +2229,26 @@ function dayNote(has) {
   return t("note_all");
 }
 
-/* Cột trái: chỉ giờ cập nhật từng phiên (một dòng, sát hàng chọn phiên). */
-function dayMeta(has) {
+/* Câu dẫn của ngày: một câu liền mạch thay cho các mẩu rời rạc.
+   Mọi con số/giờ đều lấy từ dữ liệu (has = editions của ngày, n = số tin từng phiên). */
+function dayLead(has, n, date, filtered, shown, total, parts) {
   const g = gioPhien(has, "sang"), c = gioPhien(has, "chieu");
-  const times = [];
-  if (g) times.push(t("meta_sang_time", g));
-  if (c) times.push(t("meta_chieu_time", c));
-  if (!times.length) return "";
-  return '<p class="daymeta">' + esc(times.join(" · ")) + "</p>";
+  const tong = n ? (n.sang || 0) + (n.chieu || 0) : 0;
+  if (filtered) return t("lead_filtered", shown, total, parts.join(" · "));
+  if (state.ed === "sang") {
+    return t("seg_sang") + ": " + (g ? t("lead_sang", n.sang, g) : t("seg_none"));
+  }
+  if (state.ed === "chieu") {
+    return t("seg_chieu") + ": " +
+      (c ? t("lead_chieu", n.chieu, c, n.sang, g) : t("seg_none"));
+  }
+  if (!n) return "";                       // gọi từ dayMeta() cũ: không có số liệu thì không bịa câu
+  if (c && n.chieu) return t("lead_ngay", tong, c);
+  if (g && n.sang) return t("lead_ngay", tong, g);
+  return "";
 }
+/* Giữ tên cũ cho mã/test đang gọi; nội dung đã là câu dẫn mới. */
+function dayMeta(has) { return dayLead(has, null, null, false, 0, 0, []); }
 
 /* Thanh điều khiển gọn: ngày · cập nhật · số tin nằm cùng một hàng với
    nút chuyển ngày. Không còn khối hero chiếm nửa màn hình đầu. */
@@ -2158,6 +2291,42 @@ function dayHead(date) {
       "</nav>" +
     "</div>";
 }
+
+/* Dải "Bắt đầu từ đâu": ba tin đầu tiên của bản tin (theo thứ tự đã xếp hạng),
+   để người mới mở trang có ngay chỗ bắt đầu thay vì một trang dài không lối vào. */
+function startPath(secs, total) {
+  const lay = [];
+  (secs || []).forEach(function (s) {
+    s.items.forEach(function (it) { if (lay.length < 3) lay.push({ it: it, sec: s }); });
+  });
+  if (lay.length < 2) return "";
+  const dong = lay.map(function (o) {
+    const it = o.it;
+    const nhan = state.lang === "en" ? (it.title_en || it.title) : it.title;
+    const g = gioTin(it);
+    const meta = [it.source, g.gio].filter(Boolean).join(" · ");
+    return "<li>" +
+      '<a href="' + esc(safeUrl(it.link) || "#") + '" target="_blank" rel="noopener noreferrer">' + esc(nhan) + "</a>" +
+      '<span class="startpath__meta">' + esc(meta) + "</span>" +
+    "</li>";
+  }).join("");
+  return '<section class="startpath" aria-label="' + esc(t("start_title")) + '">' +
+      '<h2 class="startpath__title">' + esc(t("start_title")) + " · " + esc(t("start_meta", total)) + "</h2>" +
+      '<ol class="startpath__list">' + dong + "</ol>" +
+    "</section>";
+}
+
+/* Thanh tiến độ đọc: đoạn đã đọc trên tổng chiều dài trang.
+   Chỉ để định hướng (aria-hidden), không thay đổi nội dung. */
+function capNhatTienDo() {
+  const bar = $("readbar");
+  if (!bar) return;
+  const cao = document.documentElement.scrollHeight - window.innerHeight;
+  const ty = cao > 0 ? Math.min(1, Math.max(0, (window.scrollY || 0) / cao)) : 0;
+  bar.style.transform = "scaleX(" + ty.toFixed(4) + ")";
+}
+window.addEventListener("scroll", capNhatTienDo, { passive: true });
+window.addEventListener("resize", capNhatTienDo);
 
 /* ------------------------------ PDF ------------------------------ */
 /* Đường dẫn: index.json → reports[phiên][ngôn ngữ]; tự lùi về khóa cũ "pdfs" (tiếng Việt). */
@@ -2383,19 +2552,19 @@ async function renderDay(date, keepScroll) {
   if (state.ed) parts.push((state.ed === "sang" ? t("seg_sang") : t("seg_chieu")).toLowerCase());
   if (state.sec) parts.push(secLabel(state.sec));
   const last = hhmm((has.chieu && has.chieu.generated_at) || (has.sang && has.sang.generated_at) || data.generated_at || "");
-  const meta = (filtered ? t("meta_filtered", shown, total, parts) : t("meta_all", total)) +
-    (last ? ' <span class="sep" aria-hidden="true">·</span> <span class="dayhead__upd">' + esc(t("last_updated", last)) + "</span>" : "");
+  // Một câu dẫn thay cho chuỗi nhãn rời rạc; giờ cập nhật đã nằm ngay trong nút phiên.
+  const lead = dayLead(has, data._n, date, filtered, shown, total, parts);
 
   // Đầu ngày hai cột: cột trái (ngày · số tin · chọn phiên · giờ cập nhật) kết thúc sớm,
   // cột phải giữ phần chú thích và báo cáo PDF nên tin đầu tiên hiện ra ngay.
   let html = '<div class="dayhead">' + dayHead(date) +
-      '<p class="dayhead__meta">' + meta + "</p>" +
+      (lead ? '<p class="daylead">' + lead + "</p>" : "") +
       '<div class="daycontrols">' +
         sessions(date, has, data._n, filtered ? shown : undefined) +
         regionSwitch(date, demKV) +
       "</div>" +
-      dayMeta(has) +
-    "</div>";
+    "</div>" +
+    startPath(secs, total);
 
   if (!secs.length) {
     html += stateBlock({
@@ -2429,6 +2598,7 @@ async function renderDay(date, keepScroll) {
   ganBieuTuongTin();
   capNhatChieuCaoHeader();
   if (!keepScroll) window.scrollTo(0, 0);
+  capNhatTienDo();
 }
 
 /* ------------------------------ Tìm kiếm ------------------------------ */
@@ -2523,7 +2693,7 @@ function renderChips() {
   const items = [];
   // Phiên đang chọn KHÔNG hiện thành chip: nó đã có segmented control ngay dưới đầu ngày,
   // và thanh chip xuất hiện/ biến mất làm cả trang nhảy lên xuống mỗi lần đổi phiên.
-  if (state.sec) items.push({ kind: "sec", label: t("lbl_source") + ": " + secLabel(state.sec) });
+  if (state.sec) items.push({ kind: "sec", label: t("chip_sec") + ": " + secLabel(state.sec) });
   const p = getParams();
   if (p.get("q")) items.push({ kind: "q", label: "“" + p.get("q") + "”" });
   const count = items.length;

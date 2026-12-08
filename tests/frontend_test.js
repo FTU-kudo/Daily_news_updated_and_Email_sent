@@ -405,7 +405,8 @@ testAsync("renderDay() dựng trang thật của ngày mới nhất", async () =
   const rail = s.$nodes.get("rail").innerHTML;
   assert.ok(/class="pdfcard[^"]*"/.test(rail), "thiếu khối PDF trong cột phải");
   assert.ok(/takes/.test(rail), "thiếu khối tóm tắt nhanh");
-  assert.ok(/class="daymeta"/.test(out), "thiếu dòng phụ ghi giờ cập nhật");
+  assert.ok(/class="daylead"/.test(out), "thiếu câu dẫn của ngày");
+  assert.ok(/class="startpath"/.test(out), "thiếu dải 'Bắt đầu từ đâu'");
   const tick = s.$nodes.get("tickerinner").innerHTML;
   assert.ok(/class="tick/.test(tick), "thiếu dải chỉ báo thị trường");
   assert.ok(/class="quick/.test(s.$nodes.get("quicks").innerHTML), "thiếu lọc nhanh theo chuyên mục");
@@ -526,11 +527,9 @@ test("có segmented control chọn phiên với 3 lựa chọn", () => {
   ["Cả ngày", "Buổi sáng", "Buổi chiều"].forEach((n) =>
     assert.ok(out.includes(n), "thiếu nhãn " + n));
   assert.ok(/aria-current="page"/.test(out), "không đánh dấu phiên đang chọn");
-  // Giờ cập nhật từng phiên nay nằm ở dòng phụ .daymeta (gộp với câu giải thích)
-  const metaOut = sb.dayMeta({ sang: { generated_at: "07:31 ngày 07/12/2026" },
-                               chieu: { generated_at: "16:31 ngày 07/12/2026" } });
-  assert.ok(/07:31/.test(metaOut) && /16:31/.test(metaOut), "thiếu giờ cập nhật lấy từ dữ liệu");
-  assert.ok(/class="daymeta"/.test(metaOut), "thiếu dòng phụ .daymeta");
+  // Giờ cập nhật nay nằm NGAY TRONG nút phiên, cạnh số tin (một cụm liền, không rời rạc)
+  assert.ok(/07:31/.test(out) && /16:31/.test(out), "thiếu giờ cập nhật lấy từ dữ liệu");
+  assert.ok(/class="segment__t[^"]*">07:31/.test(out), "giờ sáng phải nằm trong nút Buổi sáng");
   assert.ok(!/aria-current="page"[^>]*>[^<]*Buổi sáng/.test(out), "mặc định phải là Cả ngày");
 
   sb.state.ed = "sang";
@@ -720,6 +719,38 @@ test("cột phải: 3 hàng PDF dùng chung một lưới nên thẳng cột", (
   });
 });
 
+test("vòng 22: đầu ngày có câu dẫn, dải 'Bắt đầu từ đâu', thanh tiến độ đọc", () => {
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+  // câu dẫn là một câu văn (kiểu serif), không phải chuỗi nhãn nối bằng dấu chấm giữa
+  assert.ok(/\.daylead\s*\{[^}]*font-family:\s*var\(--font-serif\)/.test(css), "câu dẫn chưa dùng kiểu chữ đọc");
+  assert.ok(/function dayLead/.test(html), "thiếu hàm dựng câu dẫn");
+  assert.ok(/function startPath/.test(html), "thiếu dải 'Bắt đầu từ đâu'");
+  const sp = (css.match(/\.startpath\s*\{[^}]*\}/) || [""])[0];
+  assert.ok(/border-radius:\s*var\(--radius-lg\)/.test(sp), "dải dẫn đường thiếu bo góc theo token");
+  assert.ok(/function capNhatTienDo/.test(html) && /id="readbar"/.test(html), "thiếu thanh tiến độ đọc");
+  assert.ok(/prefers-reduced-motion/.test(css), "mất xử lý giảm chuyển động");
+  // dải dẫn đường: 3 tin đầu, có nguồn + giờ, mở tab mới an toàn
+  const secs = [{ id: "trong-nuoc", group: "Trong nước", items: [
+    { title: "Tin một", link: "https://example.com/1", source: "VnExpress", time: "08/12/2026 09:10" },
+    { title: "Tin hai", link: "javascript:alert(1)", source: "CafeF", time: "08/12/2026 10:10" },
+    { title: "Tin ba", link: "https://example.com/3", source: "Vietstock", time: "08/12/2026 11:10" },
+    { title: "Tin bốn", link: "https://example.com/4", source: "X", time: "08/12/2026 12:10" },
+  ] }];
+  const out = sb.startPath(secs, 121);
+  assert.strictEqual((out.match(/<li>/g) || []).length, 3, "chỉ lấy 3 tin đầu");
+  assert.ok(!/Tin bốn/.test(out), "tin thứ tư không được lọt vào");
+  assert.ok(/noopener noreferrer/.test(out), "link phải an toàn");
+  assert.ok(!/javascript:/.test(out), "phải chặn link javascript:");
+  assert.ok(/121/.test(out), "thiếu tổng số tin trong lời dẫn");
+  // dải chỉ báo: có thời lượng đọc thật, không lặp lại ô sáng/chiều
+  const tick = sb.tickerMetrics({ _n: { sang: 70, chieu: 51 }, editions: {}, sections: [
+    { id: "trong-nuoc", items: [{ source: "A", title: "a b c", summary: "d e f" }] }] });
+  assert.ok(tick.some((m) => m.k === sb.t("ticker_read")), "thiếu ô thời lượng đọc");
+  assert.ok(!tick.some((m) => m.k === sb.t("seg_sang")), "dải chỉ báo vẫn lặp lại ô Buổi sáng");
+  assert.strictEqual(tick.filter((m) => m.k === sb.t("ticker_src_key")).length, 1, "ô nguồn tin bị lặp");
+});
+
 test("chỉ MỘT thanh trượt: cột phải không được cuộn riêng", () => {
   // Lỗi người dùng báo: sau khi sửa "cột phải bị cắt", trang hiện 2 thanh trượt
   // (một của trang, một của cột phải) — rối mắt. Cột phải phải trôi theo trang.
@@ -802,12 +833,23 @@ test("mỗi tin có hành động phụ chỉ hiện khi hover/focus", () => {
 });
 
 /* ================= 6c. Dòng phụ của đầu ngày ================= */
-test("dòng phụ đầu ngày: chỉ giờ cập nhật từng phiên", () => {
-  const meta = sb.dayMeta({ sang: { generated_at: "07:31 ngày 07/12/2026" },
-                            chieu: { generated_at: "16:31 ngày 07/12/2026" } });
-  assert.ok(/07:31/.test(meta) && /16:31/.test(meta), "mất giờ cập nhật từng phiên");
-  assert.ok(!/cả hai lần cập nhật/.test(meta), "câu giải thích không còn ở đây");
-  assert.ok(!/daynote|daymeta__sep/.test(meta), "còn phần tử của khối phụ cũ");
+test("đầu ngày: MỘT câu dẫn liền mạch, không còn các nhãn rời rạc", () => {
+  // Trước đây là "Bản sáng cập nhật 10:06 · Bản chiều cập nhật 16:32" — hai mẩu máy móc,
+  // không nói được gì với người đọc. Nay là một câu, và giờ đã nằm trong nút phiên.
+  sb.state.ed = "";
+  const has = { sang: { generated_at: "10:06 ngày 08/12/2026" },
+                chieu: { generated_at: "16:32 ngày 08/12/2026" } };
+  const cau = sb.dayLead(has, { sang: 70, chieu: 51 }, "2026-12-08", false, 0, 0, []);
+  assert.ok(/121/.test(cau), "câu dẫn phải nêu tổng số tin thật");
+  assert.ok(/16:32/.test(cau), "câu dẫn phải nêu giờ bản mới nhất");
+  assert.ok(!/Bản sáng cập nhật|Bản chiều cập nhật/.test(cau), "vẫn còn nhãn rời rạc kiểu cũ");
+  assert.ok(!/undefined|NaN/.test(cau), "câu dẫn bị lọt undefined/NaN");
+  assert.ok(sb.dayLead(has, null, null, false, 0, 0, []) === "", "thiếu số liệu thì không bịa câu");
+
+  sb.state.ed = "sang";
+  const sang = sb.dayLead(has, { sang: 70, chieu: 51 }, "2026-12-08", false, 0, 0, []);
+  assert.ok(/70/.test(sang) && /10:06/.test(sang), "câu dẫn của phiên sáng phải nêu số tin và giờ");
+  sb.state.ed = "";
 });
 
 /* ================= 6d. Vòng 13: thẻ tin, tiêu đề đồng nhất, khu vực, nhãn S/C ================= */
