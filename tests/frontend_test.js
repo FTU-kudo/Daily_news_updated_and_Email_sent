@@ -208,7 +208,7 @@ function dungSandbox(bomBoInit = true) {
     " globalThis.itemHtml = itemHtml; globalThis.dayHead = dayHead; globalThis.sessions = sessions;" +
     " globalThis.pdfCard = pdfCard; globalThis.pdfCho = pdfCho; globalThis.dayNote = dayNote; globalThis.renderSide = renderSide;" +
     " globalThis.sessions = sessions; globalThis.dayMeta = dayMeta; globalThis.tickerMetrics = tickerMetrics; globalThis.demNguon = demNguon; globalThis.moTa = moTa; globalThis.biHtml = biHtml; globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel; globalThis.khuVucSection = khuVucSection; globalThis.demKhuVuc = demKhuVuc; globalThis.regionHref = regionHref; globalThis.dayHref = dayHref; globalThis.regionSwitch = regionSwitch; globalThis.getParams = getParams;" +
-    " globalThis.canhBaoCu = canhBaoCu; globalThis.NGAY_CU_SAU_GIO = NGAY_CU_SAU_GIO; globalThis.uocDong = uocDong;";
+    " globalThis.canhBaoCu = canhBaoCu; globalThis.NGAY_CU_SAU_GIO = NGAY_CU_SAU_GIO; globalThis.uocDong = uocDong; globalThis.khoLanhCua = khoLanhCua; globalThis.setKhoLanh = (x) => { KHO_LANH = x; };";
   vm.createContext(sandbox);
   vm.runInContext(ma, sandbox);
   return sandbox;
@@ -587,6 +587,51 @@ test("song ngữ: tiêu đề ngắn được kéo cao bằng tiêu đề dài (
   [dem(a), dem(b)].forEach((n) => assert.ok(Number.isInteger(n) && n >= 1 && n <= 4, "số dòng ngoài khoảng 1..4"));
   assert.strictEqual(sb.uocDong(""), 1, "tiêu đề rỗng phải là 1 dòng");
   assert.strictEqual(sb.uocDong("Một tiêu đề rất rất dài ".repeat(6)), 4, "phải chặn trên 4 dòng");
+});
+
+test("PDF của ngày cũ: hiện nút 'Lưu trữ' thay vì 'Chưa có bản PDF'", () => {
+  const s = dungSandbox();
+  const soLanh = { "2026-10": {
+    ngay: ["2026-10-04"], release: "pdf-2026-10",
+    file: ["2026-10-04-chieu.pdf", "2026-10-04-chieu-en.pdf", "2026-10-04-chieu-bi.pdf"],
+    url: "https://github.com/x/y/releases/download/pdf-2026-10/{file}",
+  } };
+  s.setKhoLanh(soLanh);
+  s.state.info["2026-10-04"] = { date: "2026-10-04", editions: ["chieu"], reports: {}, pdfs: {} };
+
+  const cho = s.pdfCho("2026-10-04");
+  assert.deepStrictEqual(Object.keys(cho).sort(), ["bilingual", "en", "vi"], "phải có đủ 3 bản từ kho lạnh");
+  assert.ok(cho.vi.khoLanh === true, "phải đánh dấu là tải từ kho lạnh");
+  assert.strictEqual(cho.vi.href,
+    "https://github.com/x/y/releases/download/pdf-2026-10/2026-10-04-chieu.pdf", "sai URL tải");
+  assert.strictEqual(cho.bilingual.href,
+    "https://github.com/x/y/releases/download/pdf-2026-10/2026-10-04-chieu-bi.pdf", "sai URL bản song ngữ");
+
+  const card = s.pdfCard("2026-10-04");
+  assert.ok(!/is-na/.test(card), "không được còn ô 'Chưa có bản PDF'");
+  assert.strictEqual((card.match(/is-archive/g) || []).length, 3, "phải có 3 nút Lưu trữ");
+  assert.ok(s.I18N.vi.dl_archive && s.I18N.en.dl_archive, "thiếu nhãn Lưu trữ ở một ngôn ngữ");
+  assert.ok(/kho lưu trữ/.test(s.I18N.vi.dl_archive_hint("04/10/2026")), "chú thích VI chưa rõ nghĩa");
+});
+
+test("ngày không có PDF và không có trong kho lạnh vẫn báo đúng", () => {
+  const s = dungSandbox();
+  s.setKhoLanh({ "2026-10": { ngay: ["2026-10-04"], file: [], url: "https://x/{file}" } });
+  s.state.info["2026-10-11"] = { date: "2026-10-11", editions: ["sang"], reports: {}, pdfs: {} };
+  // (dùng JSON vì object tạo trong sandbox vm có Object.prototype khác realm)
+  assert.strictEqual(JSON.stringify(s.pdfCho("2026-10-11")), "{}", "ngày khác không được lấy nhầm link của tháng");
+  assert.ok(/is-na/.test(s.pdfCard("2026-10-11")), "phải báo chưa có bản PDF");
+  // ngày nằm trong tháng đã lưu trữ nhưng không có tên file -> không bịa link
+  s.state.info["2026-10-04"] = { date: "2026-10-04", editions: ["sang"], reports: {}, pdfs: {} };
+  assert.strictEqual(JSON.stringify(s.pdfCho("2026-10-04")), "{}", "không có tên file thì không được tạo link");
+});
+
+test("trang nạp sổ kho lạnh và hỏng file sổ không làm sập trang", () => {
+  assert.ok(/fetchJson\("data\/_pdf_luu_tru\.json"/.test(html), "init chưa nạp sổ kho lạnh");
+  const khoi = html.slice(html.indexOf('fetchJson("data/_pdf_luu_tru.json"'));
+  assert.ok(/catch \(e\) \{ KHO_LANH = \{\}; \}/.test(khoi.slice(0, 400)), "thiếu xử lý khi không có sổ");
+  assert.ok(/\.pdflink\.is-archive\s*\{/.test(css), "thiếu CSS cho nút Lưu trữ");
+  assert.ok(/data\/index\.json/.test(html), "vẫn phải nạp index.json");
 });
 
 /* ================= 6d. Kiến trúc 3 cột & dải chỉ báo ================= */
@@ -1031,17 +1076,32 @@ test("index.json: ngày mới nhất có đủ vi/en/bilingual", () => {
   ["vi", "en", "bilingual"].forEach((l) => assert.ok(langs.has(l), "thiếu bản " + l));
 });
 
-test("mọi tệp PDF khai báo trong index.json đều tồn tại", () => {
+test("mọi tệp PDF khai báo trong index.json đều tồn tại (hoặc có trong kho lạnh)", () => {
   const idx = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "index.json"), "utf8"));
   let n = 0;
+  const so = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "_pdf_luu_tru.json"), "utf8"));
+  // Đã chuyển sang kho lạnh (GitHub Release) thì không cần file trong docs/pdf
+  const daLuuTru = new Set();
+  Object.entries(so.da_luu_tru || {}).forEach(([thang, muc]) =>
+    (muc.ngay || []).forEach((d) => (muc.file || []).forEach((f) => daLuuTru.add("pdf/" + f))));
+
   idx.days.forEach((ngay) => {
     Object.values(ngay.reports || {}).forEach((theoPhien) => Object.values(theoPhien).forEach((p) => {
       n++;
       assert.ok(/^pdf\/[\w.-]+\.pdf$/.test(p), "đường dẫn lạ: " + p);
-      assert.ok(fs.existsSync(path.join(DOCS, p)), "thiếu tệp " + p);
+      const coFile = fs.existsSync(path.join(DOCS, p));
+      assert.ok(coFile || daLuuTru.has(p),
+        "tệp " + p + " không có trong docs/pdf và cũng không có trong sổ kho lạnh");
     }));
   });
   assert.ok(n > 0);
+  // Ngược lại: mọi file còn trong docs/pdf phải được index nhắc tới
+  const trongIndex = new Set();
+  idx.days.forEach((ngay) => Object.values(ngay.reports || {}).forEach((theoPhien) =>
+    Object.values(theoPhien).forEach((p) => trongIndex.add(p))));
+  const thua = fs.readdirSync(path.join(DOCS, "pdf")).filter((f) => f.endsWith(".pdf"))
+    .map((f) => "pdf/" + f).filter((p) => !trongIndex.has(p));
+  assert.deepStrictEqual(thua.slice(0, 5), [], "PDF có trong thư mục nhưng index không nhắc tới");
 });
 
 test("index.json: mọi ngày đều có tệp dữ liệu tương ứng", () => {

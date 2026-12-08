@@ -40,6 +40,18 @@ jobs:
       - name: Kiem thu truoc khi dọn (không sửa gì khi test đỏ)
         run: python -m pytest -q tests/
 
+      # THỨ TỰ QUAN TRỌNG: lưu trữ lên Release TRƯỚC, xoá khỏi Git SAU.
+      # Nhờ vậy không bao giờ có ngày nào mất PDF mà không có bản lưu trữ.
+      - name: Dua PDF sap bi don len GitHub Release (kho lanh)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GIU_NGAY: ${{ github.event.inputs.giu_ngay || '60' }}
+        run: |
+          # Đánh dấu những ngày sẽ bị dọn vào sổ, để bước lưu trữ biết cần đưa file nào lên
+          python -u -m tools.don_kho --danh-dau-se-don --giu-ngay "${GIU_NGAY:-60}"
+          python -u -m tools.kho_lanh --luu-tru
+          python -u -m tools.kho_lanh --kiem-tra-link
+
       - name: Gom tin trung + don PDF cu
         env:
           GIU_NGAY: ${{ github.event.inputs.giu_ngay || '60' }}

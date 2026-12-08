@@ -149,6 +149,34 @@ def don_pdf(giu_ngay=SO_NGAY_GIU_MAC_DINH, thu_muc_data=DATA_DIR, thu_muc_pdf=PD
     return da_xoa, da_giu
 
 
+def danh_dau_se_don(giu_ngay=SO_NGAY_GIU_MAC_DINH, thu_muc_data=DATA_DIR, thu_muc_pdf=PDF_DIR):
+    """Ghi vào sổ những file PDF SẮP bị dọn, để bước lưu trữ (tools/kho_lanh.py) biết cần
+    đưa file nào lên GitHub Release TRƯỚC khi xoá. Trả về danh sách tên file sẽ dọn.
+
+    Không xoá gì. Chạy trước `don_pdf` trong cùng một workflow.
+    """
+    cac_ngay = danh_sach_ngay(thu_muc_data)
+    if not cac_ngay:
+        return []
+    ngay_giu = set(cac_ngay[-giu_ngay:])
+    se_don = []
+    for p in sorted(glob.glob(os.path.join(thu_muc_pdf, "*.pdf"))):
+        ten = os.path.basename(p)
+        if NGAY_RE.match(ten[:10]) and ten[:10] not in ngay_giu:
+            se_don.append(ten)
+    if not se_don:
+        return []
+    phieu = _doc_json(FILE_LUU_TRU) if os.path.exists(FILE_LUU_TRU) else {}
+    ds_cu = set(phieu.get("da_don", []))
+    ds_cu.update(se_don)
+    phieu["da_don"] = sorted(ds_cu)
+    phieu["so_file_da_don"] = len(phieu["da_don"])
+    phieu.setdefault("da_luu_tru", {})
+    _ghi_json(FILE_LUU_TRU, phieu)
+    print(f"Đã đánh dấu {len(se_don)} file PDF sẽ được dọn (chưa xoá).")
+    return se_don
+
+
 # --------------------------------------------------------------------------- #
 # 2. Khử trùng tin
 # --------------------------------------------------------------------------- #
@@ -281,7 +309,13 @@ def main(argv=None):
     ap.add_argument("--ca-muc", action="store_true",
                     help="gộp cả tin trùng GIỮA các mục (CafeF vs CafeBiz) — mặc định tắt")
     ap.add_argument("--xem-truoc", action="store_true", help="chỉ in ra, không ghi gì")
+    ap.add_argument("--danh-dau-se-don", action="store_true",
+                    help="ghi sổ những file PDF sắp bị dọn (để lưu trữ trước khi xoá)")
     args = ap.parse_args(argv)
+
+    if args.danh_dau_se_don:
+        danh_dau_se_don(args.giu_ngay)
+        return 0
 
     if not (args.don_pdf or args.khu_trung_tin):
         ap.print_help()
