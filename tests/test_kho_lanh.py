@@ -153,12 +153,80 @@ def test_danh_dau_se_don_khong_xoa_file(tmp_path, monkeypatch):
 
 # ----------------------------- khôi phục từ lịch sử Git -----------------------------
 def test_cac_file_can_khoi_phuc_bo_qua_file_da_co(tmp_path, monkeypatch):
-    data = _so(tmp_path, da_don=["a.pdf", "b.pdf"])
+    data = _so(tmp_path, da_don=["2026-10-04-chieu.pdf", "2026-10-05-sang.pdf"])
+    (data / "2026-10-04.json").write_text("{}", encoding="utf-8")
+    (data / "2026-10-05.json").write_text("{}", encoding="utf-8")
     pdf = tmp_path / "pdf"
-    _pdf(pdf, "a.pdf")
+    _pdf(pdf, "2026-10-04-chieu.pdf")
     monkeypatch.setattr(khoi_phuc_pdf, "PDF_DIR", str(pdf))
     can = khoi_phuc_pdf.cac_file_can_khoi_phuc(str(data))
-    assert can == ["b.pdf"]
+    assert can == ["2026-10-05-sang.pdf"], "bỏ qua file đã có"
+
+
+def test_cac_file_can_khoi_phuc_bo_qua_ngay_khong_co_du_lieu(tmp_path, monkeypatch):
+    data = _so(tmp_path, da_don=["2026-10-01-sang.pdf"])
+    monkeypatch.setattr(khoi_phuc_pdf, "PDF_DIR", str(tmp_path / "pdf"))
+    assert khoi_phuc_pdf.cac_file_can_khoi_phuc(str(data)) == [], \
+        "ngày không có docs/data thì không đưa vào danh sách khôi phục"
+
+
+def test_khoi_phuc_ghi_dung_byte_nhi_phan(tmp_path, monkeypatch):
+    """Sự cố 08/12: đọc PDF bằng text=True làm Python ném UnicodeDecodeError."""
+    pdf = tmp_path / "pdf"
+    noi_dung = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n\xff\xfe nhi\x00 ph\n"
+    monkeypatch.setattr(khoi_phuc_pdf, "_git", lambda *a, **k: "abc123")
+    monkeypatch.setattr(khoi_phuc_pdf, "_git_bytes", lambda *a: noi_dung)
+    assert khoi_phuc_pdf.khoi_phuc("2026-10-04-chieu.pdf", str(pdf)) is True
+    assert (pdf / "2026-10-04-chieu.pdf").read_bytes() == noi_dung, "file phải giống hệt bản gốc"
+
+
+def test_khoi_phuc_tu_choi_file_khong_phai_pdf(tmp_path, monkeypatch):
+    pdf = tmp_path / "pdf"
+    monkeypatch.setattr(khoi_phuc_pdf, "_git", lambda *a, **k: "abc123")
+    monkeypatch.setattr(khoi_phuc_pdf, "_git_bytes", lambda *a: b"<html>loi</html>")
+    assert khoi_phuc_pdf.khoi_phuc("2026-10-04-chieu.pdf", str(pdf)) is False
+    assert not (pdf / "2026-10-04-chieu.pdf").exists(), "không được ghi file rác vào kho"
+
+
+def test_khoi_phuc_that_su_tu_git_giu_nguyen_byte(tmp_path, monkeypatch):
+    """Kiểm thử với Git thật: PDF nhị phân phải được khôi phục y nguyên từng byte."""
+    import subprocess
+
+    if not shutil_which("git"):
+        pytest.skip("máy không có git")
+
+    goc = tmp_path / "repo"
+    (goc / "docs" / "pdf").mkdir(parents=True)
+    (goc / "docs" / "data").mkdir(parents=True)
+    pdf = b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n\xff\xfe\x00 binary \x80\x81\n%%EOF\n"
+
+    def git(*a):
+        subprocess.run(["git", "-C", str(goc), *a], check=True, capture_output=True)
+
+    git("init", "-q")
+    git("config", "user.email", "t@example.com")
+    git("config", "user.name", "t")
+    (goc / "docs" / "pdf" / "2026-10-04-chieu.pdf").write_bytes(pdf)
+    (goc / "docs" / "data" / "2026-10-04.json").write_text("{}", encoding="utf-8")
+    (goc / "docs" / "data" / "_pdf_luu_tru.json").write_text(
+        json.dumps({"da_don": ["2026-10-04-chieu.pdf"], "da_luu_tru": {}}), encoding="utf-8")
+    git("add", "-A")
+    git("commit", "-qm", "co pdf")
+    (goc / "docs" / "pdf" / "2026-10-04-chieu.pdf").unlink()
+    git("add", "-A")
+    git("commit", "-qm", "don pdf")
+
+    monkeypatch.chdir(goc)
+    can = khoi_phuc_pdf.cac_file_can_khoi_phuc("docs/data")
+    assert can == ["2026-10-04-chieu.pdf"]
+    assert khoi_phuc_pdf.khoi_phuc("2026-10-04-chieu.pdf", "docs/pdf") is True
+    assert (goc / "docs" / "pdf" / "2026-10-04-chieu.pdf").read_bytes() == pdf, \
+        "nội dung khôi phục phải giống hệt bản gốc (không qua giải mã utf-8)"
+
+
+def shutil_which(ten):
+    import shutil
+    return shutil.which(ten)
 
 
 def test_khoi_phuc_khong_co_lich_su_tra_ve_false(tmp_path, monkeypatch):
