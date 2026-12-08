@@ -921,6 +921,15 @@ def bo_chuoi_loi_tom_tat(df):
     return df
 
 
+def ngay_xuat_ban():
+    """Ngày xuất bản theo giờ Việt Nam (YYYY-MM-DD).
+
+    Một chỗ duy nhất để pipeline và kiểm thử cùng biết bản tin thuộc ngày nào,
+    tránh lệch khi chạy qua nửa đêm.
+    """
+    return pd.Timestamp.now("Asia/Ho_Chi_Minh").strftime("%Y-%m-%d")
+
+
 def dang_ban_tin(df_trong_nuoc, df_cafef, df_cafebiz, df_quoc_te, df_mediastack,
                  ngon_ngu_pdf=("vi", "en", "bilingual")):
     """Quy trình xuất bản một lần chạy:
@@ -968,7 +977,7 @@ def dang_ban_tin(df_trong_nuoc, df_cafef, df_cafebiz, df_quoc_te, df_mediastack,
     # Lưu PDF vào docs/pdf/ + cập nhật index.json (idempotent: chạy lại cùng phiên chỉ ghi đè PDF của phiên đó)
     if pdf_theo_ngon_ngu:
         try:
-            ngay = pd.Timestamp.now("Asia/Ho_Chi_Minh").strftime("%Y-%m-%d")
+            ngay = ngay_xuat_ban()
             for lang, meta in pdf_theo_ngon_ngu.items():
                 luu_pdf(meta["path"], ngay, phien_hien_tai(), lang)
             xay_lai_index()
@@ -1019,7 +1028,7 @@ def main():
     if args.only_pdf:
         from pdf_report import NGON_NGU_HOP_LE
 
-        ngay = args.date or pd.Timestamp.now("Asia/Ho_Chi_Minh").strftime("%Y-%m-%d")
+        ngay = args.date or ngay_xuat_ban()
         ngon_ngu = tuple(x.strip() for x in args.lang.split(",") if x.strip())
         sai = [x for x in ngon_ngu if x not in NGON_NGU_HOP_LE]
         if sai or not ngon_ngu:
