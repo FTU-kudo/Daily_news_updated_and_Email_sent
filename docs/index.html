@@ -839,11 +839,22 @@
   mark { background: var(--color-mark); color: var(--color-mark-ink); padding: 0 1px; border-radius: 2px; }
 
   /* ---------- Cột phải: công cụ ---------- */
+  /* Cột phải bám theo khi cuộn. Nếu cột cao hơn màn hình mà chỉ sticky trần thì phần
+     dưới (hàng "Song ngữ" của PDF) vĩnh viễn nằm ngoài tầm mắt — người đọc không tài nào
+     bấm tới. Vì vậy chặn chiều cao và cho cột tự cuộn bên trong như sidebar. */
   .rail {
     position: sticky; top: calc(var(--stack-h, 122px) + var(--space-4));
     display: flex; flex-direction: column; gap: var(--space-4);
+    max-height: calc(100vh - var(--stack-h, 122px) - var(--space-8));
+    overflow-y: auto; overscroll-behavior: contain;
+    scrollbar-width: thin; padding-right: var(--space-1);
   }
+  /* Cột vừa màn hình thì không cần thanh cuộn: bỏ padding dự phòng để không lệch mép */
+  .rail:not([data-scroll]) { padding-right: 0; }
+  /* Cột đang cuộn được: viền mảnh khi focus để người dùng bàn phím biết đang ở đâu */
+  .rail[data-scroll]:focus-visible { outline: 2px solid var(--color-link); outline-offset: 2px; border-radius: var(--radius-md); }
   .railcard {
+    flex: 0 0 auto;              /* cột phải cuộn bên trong: card giữ nguyên chiều cao thật */
     padding: var(--space-4);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -883,6 +894,8 @@
   .takes__meta { display: block; margin-top: 2px; font-size: var(--text-2xs); color: var(--color-text-faint); }
   .rail__note { margin: var(--space-3) 0 0; font-size: var(--text-2xs); line-height: 1.5; color: var(--color-text-faint); }
   .rail .pdfcard { flex-direction: column; align-items: stretch; gap: var(--space-2); background: none; padding: 0; }
+  /* Tiêu đề khối đã là "PDF report" nên bỏ dòng lặp bên trong, nhường chỗ cho 3 nút tải */
+  .rail .pdfcard__icon, .rail .pdfcard__title { display: none; }
   .rail .pdfcard__text { flex-direction: column; align-items: flex-start; gap: 2px; }
   .rail .pdfcard__actions { margin: 0; flex-direction: column; flex: 0 0 auto; }
   .rail .pdflink { justify-content: space-between; flex: 0 0 auto; height: 32px; }
@@ -978,7 +991,10 @@
   @media (max-width: 1279px) {
     .shell { grid-template-columns: var(--sidebar-w) minmax(0, 1fr); gap: var(--space-8); }
     :root { --sidebar-w: 224px; }
-    .rail { position: static; grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; }
+    .rail {
+      position: static; grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap;
+      max-height: none; overflow: visible; padding-right: 0;
+    }
     .railcard { flex: 1 1 280px; }
     .masthead__search { max-width: none; }
   }
@@ -1907,7 +1923,26 @@ function renderRail(date0) {
     : '<section class="railcard"><h2 class="railcard__title">' + esc(t("pdf_title")) + "</h2>" + pdfCard(date) + "</section>";
   ganSuKienTai();
   ganKichThuocPdf();
+  danhDauRailCuon();
 }
+
+/* Chỉ hiện thanh cuộn cho cột phải khi nội dung thật sự cao hơn khung nhìn.
+   Nhờ vậy máy màn hình lớn vẫn thấy cột gọn, còn máy thấp thì cuộn được tới nút PDF. */
+function danhDauRailCuon() {
+  const box = $("rail");
+  if (!box) return;
+  const tran = box.scrollHeight - box.clientHeight;
+  if (tran > 2) {
+    box.setAttribute("data-scroll", "");
+    box.tabIndex = 0;              // người dùng bàn phím cuộn được cột bằng phím mũi tên
+  } else {
+    box.removeAttribute("data-scroll");
+    box.removeAttribute("tabindex");
+  }
+}
+window.addEventListener("resize", danhDauRailCuon);
+/* Font tự host tải xong có thể làm card cao thêm vài px -> đo lại một lần. */
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(danhDauRailCuon);
 
 /* ------------------------------ Lịch sử ------------------------------ */
 function renderSide(active) {
