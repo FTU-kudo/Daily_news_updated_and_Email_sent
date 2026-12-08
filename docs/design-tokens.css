@@ -79,6 +79,14 @@
   --color-danger:           #9B2C2C;
   --color-gold:             #A9822F;
 
+  /* ── Nhãn phiên trong "Lịch sử bản tin": buổi sáng = nâu mật ong, buổi chiều = xanh mòng két ──
+     Cặp màu đối lập ấm/lạnh, cùng tông xuất bản (không dùng traffic-light), tương phản ≥ 5:1. */
+  --color-pill-morning-ink:   #7A5B16;   /* 6.30:1 trên trắng */
+  --color-pill-morning-bg:    #F7EED2;
+  --color-pill-morning-line:  #E4D3A6;
+  --color-pill-afternoon-ink: #155E4B;   /* 7.68:1 trên trắng */
+  --color-pill-afternoon-bg:  #E1EFEA;
+  --color-pill-afternoon-line: #C4DFD6;
   --color-mark:             #FBEFC4;
   --color-mark-ink:         #14181F;
 
@@ -216,6 +224,14 @@
     --color-warning:        #E0AE63;
     --color-danger:         #E58383;
     --color-gold:           #D6B169;
+
+    /* Nhãn phiên: bản tối đảo lại — chữ sáng, nền tối cùng tông */
+    --color-pill-morning-ink:    #E8C77E;
+    --color-pill-morning-bg:     #2B2415;
+    --color-pill-morning-line:   #4A3D1E;
+    --color-pill-afternoon-ink:  #86D3BD;
+    --color-pill-afternoon-bg:   #14261F;
+    --color-pill-afternoon-line: #26443A;
 
     --color-mark:           #463A15;
     --color-mark-ink:       #F3EEDC;

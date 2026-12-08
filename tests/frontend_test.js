@@ -118,8 +118,9 @@ test("CSS: không gradient, không !important, không blur, không pill, có red
 test("không còn class cũ (dlbar, .seg, .item); nhãn phiên chỉ còn dạng S/C trong lịch sử", () => {
   assert.ok(!/class="dlbar"|\.seg\b|class="item"/.test(html), "còn markup phiên bản cũ");
   // Vòng 13 đưa nhãn S/C trở lại đúng một nơi: lịch sử bản tin
-  const ngoai = html.replace(/<details class="month"[\s\S]*?<\/aside>/, "");
-  assert.ok(!/>S<\/span>|>C<\/span>/.test(ngoai), "nhãn S/C không được xuất hiện ngoài lịch sử bản tin");
+  // Nhãn mẫu S/C chỉ được nằm trong chú giải của "Lịch sử bản tin" (không rải ra nội dung tin)
+  const mainHtml = html.slice(html.indexOf('<main id="main"'), html.indexOf('</main>'));
+  assert.ok(!/>S<\/span>|>C<\/span>/.test(mainHtml), "nhãn S/C không được xuất hiện trong nội dung tin");
   assert.ok(!/data-lang="en">EN<\/button>\s*<button[^>]*>S</.test(html));
 });
 
@@ -917,10 +918,38 @@ test("chú giải S/C nằm dưới tiêu đề sidebar, ép một dòng", () =>
   assert.ok(/\.history__title\s*\{[^}]*white-space:\s*nowrap/.test(css), "tiêu đề sidebar không được tự xuống dòng");
 });
 
-test("chú giải đổi đúng nhãn khi sang tiếng Anh", () => {
-  assert.strictEqual(sb.I18N.vi.archive_ed_legend, "S sáng · C chiều");
-  assert.strictEqual(sb.I18N.en.archive_ed_legend, "M morning · A afternoon");
-  assert.ok(/data-i18n="archive_ed_legend"/.test(html), "chú giải phải dịch được");
+test("chú giải đúng nhãn ở cả hai ngôn ngữ, có màu riêng cho từng phiên", () => {
+  const bo = (s) => String(s).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  assert.strictEqual(bo(sb.I18N.vi.archive_ed_legend), "S sáng · C chiều");
+  assert.strictEqual(bo(sb.I18N.en.archive_ed_legend), "M morning · A afternoon");
+  assert.ok(/data-i18n-html="archive_ed_legend"/.test(html), "chú giải phải dịch được (kèm nhãn tô màu)");
+  ["vi", "en"].forEach((l) => {
+    assert.ok(/edbadge--sang/.test(sb.I18N[l].archive_ed_legend), "thiếu nhãn sáng ở bản " + l);
+    assert.ok(/edbadge--chieu/.test(sb.I18N[l].archive_ed_legend), "thiếu nhãn chiều ở bản " + l);
+  });
+});
+
+test("hai màu nhãn phiên là token, tương phản ≥ 4.5:1", () => {
+  const lay = (k) => (new RegExp("--" + k + ":\\s*(#[0-9A-Fa-f]{6})").exec(tokens) || [])[1];
+  [["color-pill-morning-ink", "color-pill-morning-bg"], ["color-pill-afternoon-ink", "color-pill-afternoon-bg"]]
+    .forEach(([ink, bg]) => {
+      const fg = lay(ink), bk = lay(bg);
+      assert.ok(fg && bk, "thiếu token " + ink + " / " + bg);
+      assert.ok(contrast(fg, bk) >= 4.5, ink + " chỉ đạt " + contrast(fg, bk).toFixed(2) + ":1");
+      assert.ok(contrast(fg, "#FFFFFF") >= 4.5, ink + " không đủ tương phản trên nền trắng");
+    });
+  assert.ok(/\.legend__ed \.edbadge\.is-on\.edbadge--sang\s*\{[^}]*color:\s*var\(--color-pill-morning-ink\)/.test(css),
+    "nhãn sáng phải dùng token màu");
+  assert.ok(/\.legend__ed \.edbadge\.is-on\.edbadge--chieu\s*\{[^}]*color:\s*var\(--color-pill-afternoon-ink\)/.test(css),
+    "nhãn chiều phải dùng token màu");
+});
+
+test("chế độ song ngữ: hai cột neo tiêu đề vào cùng một đường kẻ", () => {
+  const m = /\.story--bi \.story__meta\s*\{([^}]*)\}/.exec(css);
+  assert.ok(m, "thiếu quy tắc nhãn cho chế độ song ngữ");
+  assert.ok(/min-height:\s*calc\(\s*2 \* var\(--text-xs\)/.test(m[1]),
+    "khối nhãn phải chừa sẵn 2 dòng để tiêu đề hai cột thẳng hàng");
+  assert.ok(/align-content:\s*flex-start/.test(m[1]), "nhãn phải dồn lên đầu khối");
 });
 
 test("không in lặp dòng nhóm chuyên mục trong nội dung", () => {
