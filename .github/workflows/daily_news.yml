@@ -115,6 +115,13 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+    # Buoc "Luu ban tin" o job tren push commit bang GITHUB_TOKEN... va push do TU KICH HOAT
+    # workflow "Trien khai web khi docs thay doi". Hai lan deploy Pages chay chong nhau nen
+    # mot lan bao "No artifacts named github-pages" (run 48030085533). Dung CHUNG nhom
+    # "pages" de moi lan trien khai xep hang, khong chay song song.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     steps:
       - name: Checkout (ban moi nhat, da gom ban tin vua luu)
         uses: actions/checkout@v4
@@ -131,4 +138,26 @@ jobs:
 
       - name: Trien khai len GitHub Pages
         id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      # deploy-pages doi khi bao "Fetching artifact metadata failed" du goi da upload xong
+      # (artifact chua kip hien trong API). Cho mot lat roi thu lai thay vi de run do.
+      - name: Cho goi trang hien ra
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 20
+
+      - name: Trien khai len GitHub Pages (thu lai)
+        id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Cho goi trang hien ra (lan 2)
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        run: sleep 40
+
+      - name: Trien khai len GitHub Pages (thu lai lan cuoi)
+        id: deployment3
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
         uses: actions/deploy-pages@v4

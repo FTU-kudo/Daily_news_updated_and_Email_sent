@@ -676,6 +676,50 @@ test("bố cục 3 cột: sidebar · nội dung · rail, có nhánh thu gọn", 
   assert.ok(!/overflow-y:\s*(auto|scroll)/.test(railCss), "cột phải không được có thanh trượt riêng");
 });
 
+test("script trong index.html phải parse được (chặn lỗi cú pháp làm trang trắng)", () => {
+  // Đã từng xảy ra: một dấu nháy bị đổi thành nháy kép làm hỏng cả khối <script>,
+  // trang mất toàn bộ nội dung mà chỉ hiện "Invalid or unexpected token".
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  const ma = html.slice(html.lastIndexOf("<script>") + 8, html.lastIndexOf("</script>"));
+  assert.doesNotThrow(() => new vm.Script(ma), "cú pháp JS trong trang hỏng");
+});
+
+test("cột phải: 3 hàng PDF dùng chung một lưới nên thẳng cột", () => {
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+  const hang = (css.match(/\.rail \.pdflink\s*\{[^}]*\}/) || [""])[0];
+  assert.ok(/display:\s*grid/.test(hang), "hàng tải phải là lưới để các cột thẳng nhau");
+  const cot = (hang.match(/grid-template-columns:\s*([^;]+)/) || [])[1] || "";
+  assert.strictEqual(cot.trim(), "minmax(0, 1fr) auto auto",
+    "lưới phải có 3 cột: nhãn | mã + dung lượng | nút tải");
+  // Mỗi hàng phải có đúng 3 ô con: nhãn · (mã + khung dung lượng) · mũi tên tải.
+  // Thiếu một ô là hàng đó lệch cột so với hai hàng còn lại.
+  const s = dungSandbox();
+  const soLanh = {
+    "2026-10": { ngay: ["2026-10-04"], release: "pdf-2026-10",
+      file: ["2026-10-04-chieu.pdf", "2026-10-04-chieu-en.pdf", "2026-10-04-chieu-bi.pdf"],
+      url: "https://github.com/x/y/releases/download/pdf-2026-10/{file}" },
+  };
+  [{ ngay: "2026-12-08", lanh: {}, edn: ["sang"] }, { ngay: "2026-10-04", lanh: soLanh, edn: ["chieu"] }]
+  .forEach((ca) => {
+    s.setKhoLanh(ca.lanh || {});
+    s.state.info[ca.ngay] = { date: ca.ngay, editions: ca.edn, reports: {}, pdfs: {} };
+    const card = s.pdfCard(ca.ngay);
+    // mỗi hàng: từ 'class="pdflink' tới thẻ đóng đầu tiên (</a> hoặc </span>)
+    const hang = card.split('class="pdflink').slice(1).map((x) => {
+      const cat = [x.indexOf("</a>"), x.indexOf("</span></span>")].filter((i) => i > 0);
+      return cat.length ? x.slice(0, Math.min.apply(null, cat)) : x;
+    });
+    assert.ok(hang.length >= 3, "phải có đủ 3 hàng tải: " + ca.ngay);
+    hang.forEach((h) => {
+      assert.strictEqual((h.match(/pdfcard__label/g) || []).length, 1, "thiếu ô nhãn: " + ca.ngay);
+      assert.strictEqual((h.match(/pdfcard__meta/g) || []).length, 1, "thiếu ô mã + dung lượng: " + ca.ngay);
+      assert.strictEqual((h.match(/pdfcard__size/g) || []).length, 1,
+        "thiếu ô dung lượng giữ chỗ (cột sẽ lệch): " + ca.ngay);
+    });
+  });
+});
+
 test("chỉ MỘT thanh trượt: cột phải không được cuộn riêng", () => {
   // Lỗi người dùng báo: sau khi sửa "cột phải bị cắt", trang hiện 2 thanh trượt
   // (một của trang, một của cột phải) — rối mắt. Cột phải phải trôi theo trang.

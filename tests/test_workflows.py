@@ -98,3 +98,20 @@ def test_ci_chay_ca_kho_lanh_va_kiem_tra_kho():
     assert "tests/frontend_test.js" in lenh, "CI chưa chạy kiểm thử giao diện"
     assert "pytest" in lenh, "CI chưa chạy pytest"
     assert "tools.soat_du_lieu" in lenh, "CI chưa soát dữ liệu"
+
+
+def test_daily_news_deploy_dung_chung_nhom_pages_va_co_thu_lai():
+    """Job deploy trong daily_news.yml phải xếp hàng cùng workflow deploy khác.
+
+    Sự cố run 48030085533: job build push commit bằng GITHUB_TOKEN (để lưu bản tin). Push đó
+    kích hoạt workflow "Trien khai web khi docs thay doi", chạy deploy Pages SONG SONG với job
+    deploy-site trong cùng run -> một lần báo "No artifacts named github-pages were found".
+    """
+    bp = _wf("daily_news.yml")
+    job = bp["jobs"]["deploy-site"]
+    assert job.get("concurrency", {}).get("group") == "pages", "deploy-site phải dùng chung nhóm pages"
+    ten = [b.get("name", "") for b in job["steps"]]
+    assert any("thu lai" in t for t in ten), "thiếu bước deploy thử lại khi Pages báo lỗi nhất thời"
+    # lần deploy đầu phải continue-on-error để còn cơ hội thử lại
+    dau = [b for b in job["steps"] if (b.get("uses") or "").startswith("actions/deploy-pages")]
+    assert dau and dau[0].get("continue-on-error") is True, "lần deploy đầu chưa cho phép thử lại"
