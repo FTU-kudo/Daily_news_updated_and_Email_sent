@@ -133,6 +133,17 @@ def dich_kho_luu_tru(goi_gemini, toi_da=200, kich_thuoc_lo=25, gioi_han_giay=420
             ngay_goi[ngay] = goi
             for muc in goi.get("sections", []):
                 for it in muc.get("items", []):
+                    # Tiêu đề gốc ĐÃ là tiếng Anh (tin quốc tế lấy từ AP, BBC, Politico...):
+                    # bản tiếng Anh chính là tiêu đề đó — chép nguyên văn, không gọi AI, không bịa.
+                    # Thiếu bước này thì mọi tin quốc tế đều bị gắn nhãn "Chưa dịch" dù không cần dịch.
+                    if (not (it.get("title_en") or "").strip() and (it.get("title") or "").strip()
+                            and not co_tieng_viet(it.get("title"))):
+                        it["title_en"] = _lam_sach(it.get("title"), 400)
+                        ban_sua.add(ngay)
+                    # "summary_en" cũ mà vẫn là tiếng Việt (bản dịch hỏng từ trước): coi như chưa có để dịch lại.
+                    if (it.get("summary_en") or "").strip() and ty_le_tieng_viet(it.get("summary_en")) > 0.15:
+                        it.pop("summary_en", None)
+                        ban_sua.add(ngay)
                     can_td, can_tt = _can_dich(it)
                     if can_tt and _tom_tat_yeu(it.get("summary")):
                         it["summary_en"] = TOM_TAT_KHONG_CO_EN        # tóm tắt yếu: dùng câu cố định, không gọi Gemini

@@ -719,6 +719,8 @@
   .story__ed--sang { color: var(--color-gold); }
   .story__sep { color: var(--color-text-faint); }
   .story__flag { font-size: var(--text-2xs); color: var(--color-text-faint); font-style: italic; }
+  /* Bản tiếng Anh thiếu tóm tắt: ghi chú nghiêng, không giả làm nội dung dịch */
+  .story__summary--pending { color: var(--color-text-muted); font-style: italic; }
 
   /* Mọi tiêu đề cùng một cỡ — không còn tin đầu to hơn */
   .story__headline {
@@ -1325,6 +1327,7 @@ const I18N = {
     empty_archive: "Chưa có bản tin nào. Bản tin đầu tiên sẽ xuất hiện sau lần cập nhật kế tiếp.",
     empty_side: "Chưa có bản tin",
     untranslated: "Chưa dịch",
+    summary_no_en: "Bản tiếng Anh của tóm tắt này chưa có. Vui lòng đọc bản tiếng Việt hoặc mở bài gốc.",
     chip_remove: "Bỏ điều kiện này",
     footer_desc: "Bản tin kinh tế, tài chính và doanh nghiệp, cập nhật mỗi ngày bằng tiếng Việt và tiếng Anh.",
     footer_note: "Nội dung được AI hỗ trợ tổng hợp từ các nguồn tin tham khảo. Vui lòng đọc bài viết gốc để xác minh thông tin. Nội dung không cấu thành khuyến nghị đầu tư.",
@@ -1433,6 +1436,7 @@ const I18N = {
     empty_archive: "No briefings yet. The first one will appear after the next scheduled update.",
     empty_side: "No briefings yet",
     untranslated: "Not translated",
+    summary_no_en: "The English summary for this story is not ready yet. Read the Vietnamese version or open the original article.",
     chip_remove: "Remove this filter",
     footer_desc: "Economics, finance and business news, published daily in Vietnamese and English.",
     footer_note: "Content is AI-assisted and compiled from reference sources. Please read the original article to verify. Nothing here constitutes investment advice.",
@@ -1896,10 +1900,15 @@ function itemHtml(it, hl, opts) {
   if (it.ed === "sang" || it.ed === "chieu") {
     meta.push('<span class="story__ed story__ed--' + esc(it.ed) + '">' + ED_TEN[lang][it.ed] + "</span>");
   }
-  const pending = en && ((!it.title_en && RE_VN.test(it.title)) || (!it.summary_en && RE_VN.test(it.summary)));
+  // Bản tiếng Anh: thiếu bản dịch thì báo rõ, KHÔNG hiển thị câu tiếng Việt thay thế.
+  const thieuTomTatEn = en && !(it.summary_en && String(it.summary_en).trim());
+  const pending = en && ((!it.title_en && RE_VN.test(it.title)) ||
+                         (thieuTomTatEn && RE_VN.test(it.summary || "")));
   if (pending) meta.push('<span class="story__flag">' + esc(t("untranslated")) + "</span>");
 
-  const summary = highlight(en ? (it.summary_en || it.summary) : it.summary, terms, acc);
+  const summary = en
+    ? (thieuTomTatEn ? "" : highlight(it.summary_en, terms, acc))
+    : highlight(it.summary, terms, acc);
   const acts = url
     ? '<div class="story__acts">' +
         '<a class="act" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(t("read_original")) + '" aria-label="' + esc(t("read_original")) + '">' +
@@ -1915,6 +1924,7 @@ function itemHtml(it, hl, opts) {
     '<div class="story__meta">' + meta.join(sep) + "</div>" +
     '<h3 class="story__headline">' + titleHtml + "</h3>" +
     (summary ? '<p class="story__summary">' + summary + "</p>" : "") +
+    (thieuTomTatEn ? '<p class="story__summary story__summary--pending">' + esc(t("summary_no_en")) + "</p>" : "") +
     acts +
   "</article>";
 }
