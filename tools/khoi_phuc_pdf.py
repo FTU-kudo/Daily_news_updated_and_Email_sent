@@ -27,8 +27,23 @@ FILE_SO = os.path.join(DATA_DIR, "_pdf_luu_tru.json")
 
 
 def _git(*args, check=True):
-    kq = subprocess.run(["git", *args], capture_output=True, text=True)
+    """Chạy git. Mặc định trả về stdout dạng CHUỖI (utf-8, thay ký tự hỏng) để dùng cho log,
+    nhưng KHÔNG dùng hàm này để lấy nội dung nhị phân — xem `_git_bytes`."""
+    kq = subprocess.run(["git", *args], capture_output=True, text=True,
+                        encoding="utf-8", errors="replace")
     if check and kq.returncode != 0:
+        return None
+    return kq.stdout
+
+
+def _git_bytes(*args):
+    """Chạy git và trả về stdout dạng BYTE thô (dùng cho file PDF).
+
+    PDF là dữ liệu nhị phân: đọc bằng `text=True` sẽ làm Python cố giải mã utf-8 và ném
+    UnicodeDecodeError (sự cố workflow ngày 08/12). Ở đây không giải mã gì cả.
+    """
+    kq = subprocess.run(["git", *args], capture_output=True)
+    if kq.returncode != 0:
         return None
     return kq.stdout
 
@@ -40,7 +55,15 @@ def cac_file_can_khoi_phuc(thu_muc_data=DATA_DIR):
         return []
     with open(duong_dan, encoding="utf-8") as f:
         phieu = json.load(f)
-    return [ten for ten in phieu.get("da_don", []) if not os.path.exists(os.path.join(PDF_DIR, ten))]
+    ra = []
+    for ten in phieu.get("da_don", []):
+        if os.path.exists(os.path.join(PDF_DIR, ten)):
+            continue                      # đã có file
+        ngay = ten[:10]
+        if not os.path.exists(os.path.join(thu_muc_data, f"{ngay}.json")):
+            continue                      # ngày không có dữ liệu -> không thể/cần khôi phục
+        ra.append(ten)
+    return ra
 
 
 def commit_con_giu(ten_file):
@@ -58,11 +81,15 @@ def khoi_phuc(ten_file, thu_muc_pdf=PDF_DIR):
     commit = commit_con_giu(ten_file)
     if not commit:
         return False
-    du_lieu = _git("show", f"{commit}^:{thu_muc_pdf}/{ten_file}", check=False)
+    du_lieu = _git_bytes("show", f"{commit}^:{thu_muc_pdf}/{ten_file}")
     if not du_lieu:
         return False
+    # Kiểm tra sơ bộ: phải là PDF thật (bắt đầu bằng %PDF-), tránh ghi file rác vào kho
+    if not du_lieu.lstrip()[:5] == b"%PDF-":
+        print(f"  ⚠️ {ten_file}: nội dung lấy từ Git không phải PDF — bỏ qua.")
+        return False
     os.makedirs(thu_muc_pdf, exist_ok=True)
-    with open(os.path.join(thu_muc_pdf, ten_file), "w", encoding="utf-8", errors="surrogateescape") as f:
+    with open(os.path.join(thu_muc_pdf, ten_file), "wb") as f:      # 'wb': ghi byte thô
         f.write(du_lieu)
     return True
 
