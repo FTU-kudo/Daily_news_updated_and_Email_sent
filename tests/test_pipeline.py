@@ -124,8 +124,10 @@ def test_dang_ban_tin_luu_du_ba_pdf_va_index(kho_tam):
 def test_pdf_tieng_anh_co_noi_dung_tieng_anh(kho_tam):
     """Tin đã có bản dịch -> PDF tiếng Anh phải in bản dịch, không in tiếng Việt."""
     main.dang_ban_tin(df_trong_nuoc(), None, None, None, None)
-    # giả lập bước dịch: thêm title_en/summary_en vào kho
-    duong_dan = os.path.join(str(kho_tam), "docs", "data", "2026-12-07.json")
+    # Ngày do pipeline tự chọn (hôm nay, giờ VN) — không gán cứng để test không
+    # hỏng khi sang ngày mới.
+    duong_dan = os.path.join(str(kho_tam), "docs", "data", main.ngay_xuat_ban() + ".json")
+    ngay = os.path.basename(duong_dan)[:-5]
     goi = json.load(open(duong_dan, encoding="utf-8"))
     for muc in goi["sections"]:
         for it in muc["items"]:
@@ -133,7 +135,7 @@ def test_pdf_tieng_anh_co_noi_dung_tieng_anh(kho_tam):
             it["summary_en"] = "English summary of this item for the English edition."
     json.dump(goi, open(duong_dan, "w", encoding="utf-8"), ensure_ascii=False)
 
-    meta = main.xuat_pdf_theo_ngon_ngu("2026-12-07", "en")
+    meta = main.xuat_pdf_theo_ngon_ngu(ngay, "en")
     from pypdf import PdfReader
     chu = " ".join(p.extract_text() for p in PdfReader(meta["path"]).pages[1:])   # trang 1 là bìa
     assert "Macro news A: policy rate cut" in " ".join(chu.split())
@@ -144,9 +146,25 @@ def test_loi_luu_pdf_khong_pha_du_lieu(kho_tam, monkeypatch):
     monkeypatch.setattr(archive, "luu_pdf", lambda *a, **k: (_ for _ in ()).throw(OSError("đĩa đầy")))
     main.dang_ban_tin(df_trong_nuoc(), None, None, None, None)
     # Dữ liệu ngày vẫn được ghi nguyên vẹn
-    duong_dan = os.path.join(str(kho_tam), "docs", "data", "2026-12-07.json")
+    duong_dan = os.path.join(str(kho_tam), "docs", "data", main.ngay_xuat_ban() + ".json")
     assert os.path.exists(duong_dan)
     assert len(json.load(open(duong_dan, encoding="utf-8"))["sections"]) >= 1
+
+
+def test_khong_phu_thuoc_ngay_hom_nay(kho_tam, monkeypatch):
+    """Test không được gán cứng ngày: đổi ngày hệ thống vẫn phải đọc đúng tệp.
+
+    Lỗi từng gặp: test đọc 2026-12-07.json trong khi pipeline ghi theo ngày hôm
+    nay -> workflow hằng ngày đỏ ngay khi sang ngày mới.
+    """
+    import pandas as pd
+    monkeypatch.setattr(pd.Timestamp, "now", classmethod(
+        lambda cls, tz=None: pd.Timestamp("2031-03-04 09:00", tz=tz or "UTC")))
+    assert main.ngay_xuat_ban() == "2031-03-04"
+    main.dang_ban_tin(df_trong_nuoc(), None, None, None, None)
+    duong_dan = os.path.join(str(kho_tam), "docs", "data", "2031-03-04.json")
+    assert os.path.exists(duong_dan), "pipeline phải ghi theo ngày do ngay_xuat_ban() trả về"
+    assert os.path.exists(os.path.join(str(kho_tam), "docs", "data", "index.json"))
 
 
 def test_loi_drive_khong_chan_xuat_ban(kho_tam, monkeypatch):
