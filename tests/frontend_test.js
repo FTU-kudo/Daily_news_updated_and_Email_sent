@@ -406,7 +406,6 @@ testAsync("renderDay() dựng trang thật của ngày mới nhất", async () =
   assert.ok(/class="pdfcard[^"]*"/.test(rail), "thiếu khối PDF trong cột phải");
   assert.ok(/takes/.test(rail), "thiếu khối tóm tắt nhanh");
   assert.ok(/class="daylead"/.test(out), "thiếu câu dẫn của ngày");
-  assert.ok(/class="startpath"/.test(out), "thiếu dải 'Bắt đầu từ đâu'");
   const tick = s.$nodes.get("tickerinner").innerHTML;
   assert.ok(/class="tick/.test(tick), "thiếu dải chỉ báo thị trường");
   assert.ok(/class="quick/.test(s.$nodes.get("quicks").innerHTML), "thiếu lọc nhanh theo chuyên mục");
@@ -719,31 +718,23 @@ test("cột phải: 3 hàng PDF dùng chung một lưới nên thẳng cột", (
   });
 });
 
-test("vòng 22: đầu ngày có câu dẫn, dải 'Bắt đầu từ đâu', thanh tiến độ đọc", () => {
+test("vòng 23: bỏ dải 'Bắt đầu từ đâu', tin đầu tiên lên ngay dưới đầu ngày", () => {
   const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  // Dải "Where to start" trùng ý với khối Key takeaways ở cột phải -> xoá hẳn
+  ["startpath", "startPath", "start_title", "start_meta"].forEach((x) =>
+    assert.ok(!html.includes(x), "còn sót dải 'Bắt đầu từ đâu': " + x));
+  // Đầu ngày không thêm tầng chữ nào khác trước tin đầu tiên
+  assert.ok(/<div class="dayhead">' \+ dayHead\(date, lead\) \+/.test(html) ||
+            /dayHead\(date, lead\)/.test(html), "đầu ngày chưa nhận câu dẫn");
   const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
-  // câu dẫn là một câu văn (kiểu serif), không phải chuỗi nhãn nối bằng dấu chấm giữa
-  assert.ok(/\.daylead\s*\{[^}]*font-family:\s*var\(--font-serif\)/.test(css), "câu dẫn chưa dùng kiểu chữ đọc");
-  assert.ok(/function dayLead/.test(html), "thiếu hàm dựng câu dẫn");
-  assert.ok(/function startPath/.test(html), "thiếu dải 'Bắt đầu từ đâu'");
-  const sp = (css.match(/\.startpath\s*\{[^}]*\}/) || [""])[0];
-  assert.ok(/border-radius:\s*var\(--radius-lg\)/.test(sp), "dải dẫn đường thiếu bo góc theo token");
-  assert.ok(/function capNhatTienDo/.test(html) && /id="readbar"/.test(html), "thiếu thanh tiến độ đọc");
-  assert.ok(/prefers-reduced-motion/.test(css), "mất xử lý giảm chuyển động");
-  // dải dẫn đường: 3 tin đầu, có nguồn + giờ, mở tab mới an toàn
-  const secs = [{ id: "trong-nuoc", group: "Trong nước", items: [
-    { title: "Tin một", link: "https://example.com/1", source: "VnExpress", time: "08/12/2026 09:10" },
-    { title: "Tin hai", link: "javascript:alert(1)", source: "CafeF", time: "08/12/2026 10:10" },
-    { title: "Tin ba", link: "https://example.com/3", source: "Vietstock", time: "08/12/2026 11:10" },
-    { title: "Tin bốn", link: "https://example.com/4", source: "X", time: "08/12/2026 12:10" },
-  ] }];
-  const out = sb.startPath(secs, 121);
-  assert.strictEqual((out.match(/<li>/g) || []).length, 3, "chỉ lấy 3 tin đầu");
-  assert.ok(!/Tin bốn/.test(out), "tin thứ tư không được lọt vào");
-  assert.ok(/noopener noreferrer/.test(out), "link phải an toàn");
-  assert.ok(!/javascript:/.test(out), "phải chặn link javascript:");
-  assert.ok(/121/.test(out), "thiếu tổng số tin trong lời dẫn");
-  // dải chỉ báo: có thời lượng đọc thật, không lặp lại ô sáng/chiều
+  // câu dẫn nằm cùng hàng với ngày, không chiếm một tầng riêng
+  assert.ok(/\.daylead\s*\{[^}]*margin:\s*0;/.test(css), "câu dẫn còn chiếm lề riêng");
+  assert.ok(/\.daylead\s*\{[^}]*border-left:\s*1px solid/.test(css), "câu dẫn thiếu vạch ngăn với ngày");
+  // vẫn giữ thanh tiến độ đọc (hữu ích, không trùng gì)
+  assert.ok(/function capNhatTienDo/.test(html) && /id="readbar"/.test(html), "mất thanh tiến độ đọc");
+});
+
+test("dải chỉ báo: có thời lượng đọc thật, không lặp ô sáng/chiều", () => {
   const tick = sb.tickerMetrics({ _n: { sang: 70, chieu: 51 }, editions: {}, sections: [
     { id: "trong-nuoc", items: [{ source: "A", title: "a b c", summary: "d e f" }] }] });
   assert.ok(tick.some((m) => m.k === sb.t("ticker_read")), "thiếu ô thời lượng đọc");
