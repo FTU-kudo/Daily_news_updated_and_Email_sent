@@ -309,3 +309,58 @@ def test_summary_en_con_tieng_viet_thi_dich_lai(kho_tam):
     it = json.load(open(duong_dan, encoding="utf-8"))["sections"][0]["items"][0]
     assert it["summary_en"] == "Banks lowered their lending rates."
     assert it["title_en"] == "Banks cut lending rates"
+
+
+def test_ban_dich_rong_hoac_tieng_viet_duoc_dich_lai(kho_tam):
+    """'Đã có key' chưa đủ: bản dịch rỗng hoặc vẫn là tiếng Việt phải được coi là chưa dịch."""
+    duong_dan = os.path.join(str(kho_tam), "docs", "data", "2026-12-03.json")
+    os.makedirs(os.path.dirname(duong_dan), exist_ok=True)
+    goi = {"date": "2026-12-03", "sections": [{"id": "trong-nuoc", "group": "Trong nước", "title": "Điểm tin", "items": [
+        {"time": "03/12/2026 06:00", "category": "Vĩ mô", "title": "Tiêu đề tiếng Việt",
+         "title_en": "   ", "source": "CafeF", "summary": "Tóm tắt tiếng Việt.",
+         "summary_en": "", "link": "https://cafef.example/3"},
+        {"time": "03/12/2026 06:10", "category": "Vĩ mô", "title": "Tiêu đề khác",
+         "title_en": "Another headline", "source": "CafeF", "summary": "Tóm tắt khác.",
+         "summary_en": "Bản dịch này vẫn là tiếng Việt nên phải dịch lại.", "link": "https://cafef.example/4"},
+    ]}]}
+    json.dump(goi, open(duong_dan, "w", encoding="utf-8"), ensure_ascii=False)
+
+    translate_en.dich_kho_luu_tru(
+        lambda p: {"ket_qua": [{"id": 0, "title_en": "Vietnamese headline", "summary_en": "Vietnamese summary."},
+                               {"id": 1, "summary_en": "This translation is now English."}]},
+        thu_muc=os.path.join(str(kho_tam), "docs", "data"))
+    tin = json.load(open(duong_dan, encoding="utf-8"))["sections"][0]["items"]
+    assert tin[0]["title_en"] == "Vietnamese headline"
+    assert tin[0]["summary_en"] == "Vietnamese summary."
+    assert tin[1]["summary_en"] == "This translation is now English."   # bản tiếng Việt bị thay
+    assert tin[1]["title_en"] == "Another headline"                      # bản tốt giữ nguyên
+
+
+def test_ngay_con_cho_dich_duoc_uu_tien_lan_sau(kho_tam):
+    """Lần chạy lỗi API: ngày còn thiếu bản dịch phải được ghi lại và xử lý trước ở lần sau."""
+    thu_muc = os.path.join(str(kho_tam), "docs", "data")
+    os.makedirs(thu_muc, exist_ok=True)
+    for ngay, tieu_de in (("2026-12-01", "Tin cũ cần dịch"), ("2026-12-02", "Tin mới cần dịch")):
+        goi = {"date": ngay, "sections": [{"id": "trong-nuoc", "group": "Trong nước", "title": "Điểm tin", "items": [
+            {"time": "01/12/2026 06:00", "category": "Vĩ mô", "title": tieu_de,
+             "source": "CafeF", "summary": "Tóm tắt.", "link": "https://cafef.example/x"}]}]}
+        json.dump(goi, open(os.path.join(thu_muc, ngay + ".json"), "w", encoding="utf-8"), ensure_ascii=False)
+
+    # Lần 1: API hỏng -> không dịch được tin nào, phải ghi lại danh sách chờ
+    st = translate_en.dich_kho_luu_tru(lambda p: None, thu_muc=thu_muc)
+    assert st["da_dich"] == 0 and st["con_lai"] == 2
+    cho = json.load(open(os.path.join(thu_muc, translate_en.TEN_FILE_CHO_DICH), encoding="utf-8"))
+    assert cho["ngay"] == ["2026-12-01", "2026-12-02"]   # xếp từ cũ đến mới
+
+    # Lần 2: ngân sách chỉ 1 tin; tin của NGÀY CŨ NHẤT trong danh sách chờ phải được xử lý trước
+    da_hoi = []
+
+    def gemini_chi_ngay_cu(prompt):
+        da_hoi.append(prompt)
+        return {"ket_qua": [{"id": 0, "title_en": "Old item needs translating", "summary_en": "A summary."}]}
+
+    translate_en.dich_kho_luu_tru(gemini_chi_ngay_cu, thu_muc=thu_muc, toi_da=1)
+    cu = json.load(open(os.path.join(thu_muc, "2026-12-01.json"), encoding="utf-8"))
+    moi = json.load(open(os.path.join(thu_muc, "2026-12-02.json"), encoding="utf-8"))
+    assert "title_en" in cu["sections"][0]["items"][0], "ngày cũ phải được dịch trước"
+    assert "title_en" not in moi["sections"][0]["items"][0]
