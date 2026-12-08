@@ -762,6 +762,19 @@ test("vòng 24: hai bộ chọn nằm chung MỘT thanh, không còn hai khung r
   assert.strictEqual((out.match(/class="rseg"/g) || []).length, 3, "mất nút khu vực");
 });
 
+test("vòng 25: hai nửa thanh chọn cao bằng nhau, không lệch dòng", () => {
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+  // lỗi cũ: .sessions còn margin-top từ thời là hàng riêng -> nửa trái thấp hơn 16px
+  const ses = (css.match(/\n  \.sessions\s*\{[^}]*\}/) || [""])[0];
+  assert.ok(ses && /margin:\s*0/.test(ses), "bộ chọn phiên còn lề riêng, sẽ lệch so với nửa phải");
+  assert.ok(!/margin-top/.test(ses), "bộ chọn phiên vẫn bị đẩy xuống");
+  // hai nhóm giãn bằng nhau trong khung
+  assert.ok(/\.daybar \.sessions,\s*\.daybar \.regions\s*\{[^}]*display:\s*flex/.test(css), "thiếu luật cân hai nửa");
+  assert.ok(/\.daybar \.segment,\s*\.daybar \.rseg\s*\{[^}]*height:\s*34px/.test(css),
+    "hai loại nút chưa cùng chiều cao tuyệt đối");
+});
+
 test("dải chỉ báo: có thời lượng đọc thật, không lặp ô sáng/chiều", () => {
   const tick = sb.tickerMetrics({ _n: { sang: 70, chieu: 51 }, editions: {}, sections: [
     { id: "trong-nuoc", items: [{ source: "A", title: "a b c", summary: "d e f" }] }] });
