@@ -116,6 +116,13 @@ khởi động được (máy thiếu `libpango`), hệ thống **tự chuyển 
   mục, nhãn phiên, thông báo rỗng/lỗi, và **nhãn nút tải**. Tên riêng, mã cổ phiếu, chỉ số
   (VN-Index, HOSE…) không bị dịch.
 
+### Chế độ song ngữ (`v=bi`)
+
+Mỗi tin là **hai thẻ riêng** (VI trái, EN phải) cùng chiều cao; bên trong mỗi thẻ, các hàng được
+neo theo từng dòng: **nhãn → tiêu đề → tóm tắt → hàng nút**. Tiêu đề ngắn của bên này được kéo cao
+bằng tiêu đề dài của bên kia nhờ `--bi-head-lines` (do `biHtml()` ước lượng số dòng, 1–4), nên
+tóm tắt và hàng nút hai cột luôn nằm trên cùng một đường kẻ. Ở màn hẹp (<768px) hai thẻ xếp dọc.
+
 ### Cảnh báo khi bản tin chưa cập nhật
 
 Trang tự đối chiếu ngày mới nhất trong `data/index.json` với đồng hồ máy người đọc: nếu bản mới nhất
@@ -215,9 +222,10 @@ Ghi chú: `PHIEN=sang|chieu` ép phiên khi chạy thử; `ENABLE_EMAIL=true` m�
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q tests/          # 78 test: PDF, kho lưu trữ, quy trình, soát dữ liệu, an toàn khóa bí mật
-node tests/frontend_test.js         # 73 test giao diện (cần Node.js >= 18)
+python -m pytest -q tests/          # 99 test: PDF, kho lưu trữ, quy trình, soát dữ liệu, dọn kho, an toàn khóa
+node tests/frontend_test.js         # 74 test giao diện (cần Node.js >= 18)
 python -m tools.soat_du_lieu        # soát chất lượng kho thật; --nghiem-khac = chỉ báo lỗi, thoát mã 1
+python -m tools.kiem_tra_kho        # kho phải gọn (số file PDF, dung lượng, kích thước JSON ngày)
 ```
 
 Ba lớp kiểm thử này chạy tự động trên **mọi pull request** qua workflow `ci.yml` — nhờ vậy ba loại lỗi
@@ -274,6 +282,24 @@ hôm sau lại xếp ngày MỚI lên trước — nên tin cũ có thể nằm 
    (kể cả workflow hằng ngày) xử lý các ngày đó **trước**, xếp từ cũ đến mới.
 3. Tệp `_cho_dich.json` không khớp mẫu `YYYY-MM-DD.json` nên không bị trang web coi là một ngày dữ liệu.
 
+### Bảo trì kho (`tools/don_kho.py`)
+
+Kho để ở Git nên phải có ngưỡng, nếu không repo phình mãi:
+
+```bash
+python -m tools.don_kho --xem-truoc                       # xem sẽ làm gì, không ghi
+python -m tools.don_kho --khu-trung-tin --ca-muc          # gộp tin trùng (mặc định chỉ trong 1 mục)
+python -m tools.don_kho --don-pdf --giu-ngay 60           # giữ PDF 60 ngày gần nhất
+```
+
+* **Gộp tin trùng**: cùng tiêu đề (đã bỏ dấu, bỏ đuôi kiểu ` - VnExpress`) hoặc cùng link sau khi
+  chuẩn hoá, **và** tóm tắt không mâu thuẫn. Bản của phiên sớm hơn được giữ, chỗ trống (giờ, bản
+  dịch) được bổ sung từ bản sao. Hai tin cùng tiêu đề nhưng tóm tắt khác hẳn thì giữ cả hai.
+* **Dọn PDF**: file cũ hơn 60 ngày bị xoá khỏi Git và ghi sổ vào `docs/data/_pdf_luu_tru.json`.
+  Dữ liệu bản tin trong `docs/data` **không bị xoá** — cần lại PDF cũ thì chạy `xuat_bu_pdf.yml`
+  để dựng lại từ dữ liệu. Nhờ vậy mỗi lần deploy không còn upload gần 100 MB.
+* `tools/kiem_tra_kho.py` chặn trên CI khi vượt 700 file PDF / 120 MB / 400 KB mỗi ngày.
+
 ---
 
 ## 6. Tự động hoá (GitHub Actions)
@@ -283,7 +309,8 @@ hôm sau lại xếp ngày MỚI lên trước — nên tin cũ có thể nằm 
 | `daily_news.yml` | `workflow_dispatch` (gọi từ cron-job.org lúc 7h30 & 16h30) | Cài đặt → **chạy kiểm thử** → `--build` → `--publish` (3 PDF, kho, email nếu bật) → commit `docs/` → deploy Pages |
 | `dich_bu_tieng_anh.yml` | Chạy tay | Dịch bù số lớn tin cũ (`dich_bu.py`) → commit `docs/data` → deploy Pages |
 | `xuat_bu_pdf.yml` | Chạy tay | Xuất bù PDF tiếng Anh / song ngữ cho khoảng ngày → commit `docs/` → deploy Pages |
-| `ci.yml` | Mọi pull request + push lên `main` | Chạy 73 test giao diện + 78 test Python + soát kho thật. **Không** gọi AI, không cần secret. |
+| `ci.yml` | Mọi pull request + push lên `main` | Chạy 74 test giao diện + 99 test Python + soát kho thật + kiểm tra "kho gọn". **Không** gọi AI, không cần secret. |
+| `don_kho.yml` | Theo lịch (thứ Hai 03:00 UTC) + chạy tay | Gộp tin trùng nội dung; giữ PDF 60 ngày gần nhất, cũ hơn thì dọn khỏi Git (dữ liệu bản tin giữ nguyên, PDF dựng lại được). Chạy `pytest` + soát kho lại trước khi commit. |
 | `canh_bao_that_bai.yml` | Khi một trong các workflow trên kết thúc | Tự mở Issue (nhãn `canh-bao-tu-dong`) kèm log + cách xử lý khi workflow đỏ; **tự đóng** khi chạy thành công trở lại. |
 
 Quy tắc chịu lỗi: một nguồn tin lỗi, một lần gọi Gemini lỗi, một ngôn ngữ PDF lỗi, Drive lỗi hay

@@ -54,3 +54,7 @@ jobs:
       # ---- 3. Soát chất lượng kho thật (thiếu bản dịch, câu lỗi API, còn tiếng Việt) ----
       - name: Soat chat luong kho ban tin
         run: python -m tools.soat_du_lieu --nghiem-khac
+
+      # ---- 4. Kho phải gọn: số file PDF và dung lượng không được vượt ngưỡng ----
+      - name: Kiem tra kho gon
+        run: python -m tools.kiem_tra_kho
