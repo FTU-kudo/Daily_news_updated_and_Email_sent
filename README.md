@@ -228,6 +228,14 @@ node tests/frontend_test.js         # 62 test giao diện (cần Node.js >= 18)
 
 Kiểm thử **không** gọi Gemini, không gọi mạng, không gửi email, không tiêu tốn credit API.
 
+### Bản tiếng Anh thiếu tóm tắt thì hiển thị thế nào?
+Tin quốc tế lấy từ AP, BBC, Politico… vốn đã có tiêu đề tiếng Anh; tiêu đề đó được ghi thẳng vào
+`title_en` (`translate_en.py`, hoặc `python tools/backfill_title_en.py` cho kho cũ — chỉ chép nguyên
+văn, không gọi AI). Nếu một tin **chưa có `summary_en`**, trang bản tiếng Anh hiển thị dòng ghi chú
+*“The English summary for this story is not ready yet…”* cùng nhãn *Not translated* — **không** hiển thị
+câu tóm tắt tiếng Việt thay thế. Workflow **Dich bu tieng Anh cho tin cu** (`dich_bu_tieng_anh.yml`)
+sẽ dịch bù; chạy tay workflow này sau khi đổi mật độ tin để kho tiếng Anh đuổi kịp.
+
 ---
 
 ## 6. Tự động hoá (GitHub Actions)

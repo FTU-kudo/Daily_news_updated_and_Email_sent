@@ -266,3 +266,46 @@ def test_khong_in_gia_tri_secret_ra_log():
         # (bỏ qua các dòng chỉ nhắc TÊN biến trong thông báo "thiếu cấu hình")
         assert not re.search(r"print\([^\n]*(os\.environ\.get|os\.getenv|f\"{?\s*(GEMINI_API_KEY|GMAIL_APP_PASSWORD))",
                              noi_dung), f"{ten} in secret ra log"
+
+
+def test_tin_goc_tieng_anh_khong_bi_coi_la_chua_dich(kho_tam):
+    """Tin quốc tế vốn đã có tiêu đề tiếng Anh: chép sang title_en, không gọi AI, không bịa bản dịch."""
+    duong_dan = os.path.join(str(kho_tam), "docs", "data", "2026-12-01.json")
+    os.makedirs(os.path.dirname(duong_dan), exist_ok=True)
+    goi = {"date": "2026-12-01", "sections": [{"id": "quoc-te", "group": "Quốc tế", "title": "Điểm tin", "items": [
+        {"time": "01/12/2026 06:00", "category": "Quốc tế", "title": "Fed keeps rates steady",
+         "source": "BBC", "summary": "Tóm tắt tiếng Việt.", "link": "https://bbc.example/1"},
+    ]}]}
+    json.dump(goi, open(duong_dan, "w", encoding="utf-8"), ensure_ascii=False)
+
+    da_goi = []
+
+    def gemini_gia(prompt):
+        da_goi.append(prompt)
+        return {"ket_qua": [{"id": 0, "summary_en": "A Vietnamese summary in English."}]}
+
+    translate_en.dich_kho_luu_tru(gemini_gia, thu_muc=os.path.join(str(kho_tam), "docs", "data"))
+    it = json.load(open(duong_dan, encoding="utf-8"))["sections"][0]["items"][0]
+    assert it["title_en"] == "Fed keeps rates steady"      # chép nguyên văn, không dịch lại
+    assert "summary_en" in it                               # tóm tắt tiếng Việt vẫn được dịch
+    assert all("TITLE_VI" not in p for p in da_goi)          # không gửi tiêu đề tiếng Anh cho AI
+
+
+def test_summary_en_con_tieng_viet_thi_dich_lai(kho_tam):
+    """Bản dịch hỏng (vẫn là tiếng Việt) phải bị thay, không được giữ mãi."""
+    duong_dan = os.path.join(str(kho_tam), "docs", "data", "2026-12-02.json")
+    os.makedirs(os.path.dirname(duong_dan), exist_ok=True)
+    goi = {"date": "2026-12-02", "sections": [{"id": "trong-nuoc", "group": "Trong nước", "title": "Điểm tin", "items": [
+        {"time": "02/12/2026 06:00", "category": "Vĩ mô", "title": "Ngân hàng giảm lãi suất",
+         "title_en": "Banks cut lending rates", "source": "CafeF",
+         "summary": "Tóm tắt tiếng Việt.", "summary_en": "Đây vẫn là câu tiếng Việt chưa dịch.",
+         "link": "https://cafef.example/1"},
+    ]}]}
+    json.dump(goi, open(duong_dan, "w", encoding="utf-8"), ensure_ascii=False)
+
+    translate_en.dich_kho_luu_tru(
+        lambda p: {"ket_qua": [{"id": 0, "summary_en": "Banks lowered their lending rates."}]},
+        thu_muc=os.path.join(str(kho_tam), "docs", "data"))
+    it = json.load(open(duong_dan, encoding="utf-8"))["sections"][0]["items"][0]
+    assert it["summary_en"] == "Banks lowered their lending rates."
+    assert it["title_en"] == "Banks cut lending rates"
