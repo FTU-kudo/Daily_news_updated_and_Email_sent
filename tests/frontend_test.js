@@ -1127,6 +1127,30 @@ test("sổ kho lạnh trên đĩa: ngày đã lưu trữ vẫn hiện 3 nút Lư
   assert.strictEqual((card.match(/is-archive/g) || []).length, 3, "phải có đủ 3 nút Lưu trữ cho " + ngay);
 });
 
+testAsync("renderDay() ngày đã dọn PDF vẫn hiện đủ 3 nút Lưu trữ trên cột phải", async () => {
+  // Đúng kịch bản người dùng báo lỗi: mở trang của 04/10/2026 (PDF đã chuyển kho lạnh,
+  // index.json reports: {}) — cột phải phải có 3 nút Lưu trữ, không được "Chưa có bản PDF".
+  const so = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "_pdf_luu_tru.json"), "utf8"));
+  const idx = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "index.json"), "utf8"));
+  const thang = Object.keys(so.da_luu_tru || {})[0];
+  if (!thang) return;
+  const ngay = so.da_luu_tru[thang].ngay[0];
+
+  const s = dungSandbox();
+  s.fetch = fetchThat();
+  s.setKhoLanh(so.da_luu_tru);
+  s.state.lang = "vi";
+  s.state.days = idx.days.map((d) => d.date);
+  idx.days.forEach((d) => { s.state.info[d.date] = d; });
+  s.state.sec = ""; s.state.ed = "";
+  await s.renderDay(ngay);
+  const rail = s.$nodes.get("rail").innerHTML;
+  assert.ok(/class="pdfcard/.test(rail), "thiếu khối PDF trong cột phải cho " + ngay);
+  assert.strictEqual((rail.match(/is-archive/g) || []).length, 3, "phải có đủ 3 nút Lưu trữ cho " + ngay);
+  assert.ok(!/is-na/.test(rail), "không được hiện 'Chưa có bản PDF' cho " + ngay);
+  assert.ok(/releases\/download\/pdf-/.test(rail), "thiếu link tải từ kho lạnh");
+});
+
 test("mọi ngày trong sổ kho lạnh đều có mặt trong index.json", () => {
   // Nếu index.json thiếu ngày thì web không dựng được hàng ngày đó -> không có nút Lưu trữ.
   const so = JSON.parse(fs.readFileSync(path.join(DOCS, "data", "_pdf_luu_tru.json"), "utf8"));
