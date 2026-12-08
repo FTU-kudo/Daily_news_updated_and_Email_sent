@@ -525,7 +525,10 @@
     border-radius: var(--radius-md);
     padding: 3px; gap: 1px;
   }
-  .daybar .segmented { border: 0; background: none; padding: 0; border-radius: 0; }
+  .daybar .segmented { border: 0; background: none; padding: 0; border-radius: 0; align-items: stretch; }
+  .daybar .sessions, .daybar .regions { display: flex; align-items: stretch; }
+  /* Mọi nút trong thanh cao đúng 34px, chữ canh giữa -> hai nửa luôn bằng nhau */
+  .daybar .segment, .daybar .rseg { min-height: 34px; height: 34px; line-height: 1; }
   /* Vạch ngăn mảnh giữa hai nhóm */
   .daybar__split {
     width: 1px; margin: 5px var(--space-2);
@@ -534,7 +537,7 @@
   }
   .regions { flex: 0 0 auto; }
   .segmented--region .rseg {
-    display: inline-flex; align-items: center; gap: var(--space-2);
+    display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
     min-height: 34px; padding: 0 10px;
     font-size: var(--text-sm); font-weight: var(--weight-medium);
     color: var(--color-text-secondary); border-radius: var(--radius-sm);
@@ -549,7 +552,9 @@
   .rseg__n { font-family: var(--font-mono); font-size: var(--text-2xs); opacity: 0.75; }
 
   /* ---------- Chọn phiên: Cả ngày / Sáng / Chiều ---------- */
-  .sessions { margin-top: var(--space-4); }
+  /* Hai nhóm nằm chung .daybar nên không được mang lề riêng (lề này sót lại từ khi
+     bộ chọn phiên còn là một hàng độc lập -> nửa trái thấp hơn nửa phải 16px). */
+  .sessions { margin: 0; }
   .segmented {
     display: inline-flex; align-items: stretch; gap: 2px;
     padding: 3px;
