@@ -34,6 +34,32 @@ jobs:
         with:
           path: docs
 
-      - name: Trien khai len GitHub Pages
+      # GitHub đôi khi báo "No artifacts named github-pages were found" ngay sau khi
+      # upload xong (artifact chưa kịp hiện), dù gói đã có trong run. Thử lại vài lần
+      # để workflow tự phục hồi thay vì để trang cũ trên Pages.
+      - name: Trien khai len GitHub Pages (lan 1)
         id: deployment
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Cho artifact hien ra
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 20
+
+      - name: Trien khai len GitHub Pages (thu lai)
+        id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Cho artifact hien ra (lan 2)
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        run: sleep 40
+
+      - name: Trien khai len GitHub Pages (thu lai lan cuoi)
+        id: deployment3
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+
+      - name: Ghi lai URL trang
+        run: echo "page_url=${{ steps.deployment.outputs.page_url || steps.deployment2.outputs.page_url || steps.deployment3.outputs.page_url }}" >> "$GITHUB_STEP_SUMMARY"
