@@ -12,6 +12,16 @@ import archive  # noqa: E402
 from tools import don_kho  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def _so_kho_lanh_tam(tmp_path, monkeypatch):
+    """Chặn test ghi vào sổ kho lạnh THẬT (docs/data/_pdf_luu_tru.json).
+
+    Trước đây một số test quên monkeypatch FILE_LUU_TRU nên mỗi lần chạy pytest là sổ thật
+    bị ghi đè (đổi `cap_nhat`, có thể cả `da_don`) — dữ liệu của trang web bị bẩn mà không ai biết.
+    """
+    monkeypatch.setattr(don_kho, "FILE_LUU_TRU", str(tmp_path / "_pdf_luu_tru.json"))
+
+
 def _tin(**kw):
     goc = {
         "time": "2026-12-08T08:00:00", "category": "macro",
