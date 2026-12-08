@@ -509,22 +509,42 @@
   .daynav .today { width: auto; padding: 0 var(--space-3); font-size: var(--text-sm); font-weight: var(--weight-medium); }
 
   /* ---------- Hàng điều khiển: phiên + khu vực ---------- */
+  /* MỘT thanh chọn duy nhất: phiên | khu vực. Trước đây là hai khung riêng xếp trên
+     nhau, vừa tốn chỗ vừa làm tin đầu tiên bị đẩy xuống. */
   .daycontrols {
-    display: flex; align-items: center; justify-content: space-between;
-    flex-wrap: wrap; gap: var(--space-3);
+    display: flex; align-items: center; flex-wrap: wrap;
+    gap: var(--space-3);
     margin-top: var(--space-3);
+  }
+  /* Hai nhóm nằm chung một khung: nối liền, chỉ còn một đường viền ngoài */
+  .daybar {
+    display: inline-flex; align-items: stretch; flex-wrap: wrap;
+    max-width: 100%;
+    background: var(--color-surface-alt);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    padding: 3px; gap: 1px;
+  }
+  .daybar .segmented { border: 0; background: none; padding: 0; border-radius: 0; }
+  /* Vạch ngăn mảnh giữa hai nhóm */
+  .daybar__split {
+    width: 1px; margin: 5px var(--space-2);
+    background: var(--color-border);
+    flex: 0 0 auto;
   }
   .regions { flex: 0 0 auto; }
   .segmented--region .rseg {
     display: inline-flex; align-items: center; gap: var(--space-2);
-    padding: var(--space-2) var(--space-4);
+    min-height: 34px; padding: 0 10px;
     font-size: var(--text-sm); font-weight: var(--weight-medium);
     color: var(--color-text-secondary); border-radius: var(--radius-sm);
-    transition: background 200ms ease, color 200ms ease;
+    border: 1px solid transparent;
+    transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
   }
-  .segmented--region .rseg:hover { background: var(--color-surface-alt); color: var(--color-text-primary); }
+  .segmented--region .rseg:hover { background: var(--color-surface); color: var(--color-text-primary); }
   .segmented--region .rseg[aria-current="page"] {
     background: var(--color-brand); color: var(--color-on-brand);
+    font-weight: var(--weight-semi); box-shadow: var(--shadow-xs);
   }
   .rseg__n { font-family: var(--font-mono); font-size: var(--text-2xs); opacity: 0.75; }
 
@@ -540,7 +560,7 @@
   }
   .segment {
     display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
-    min-height: 36px; padding: 0 var(--space-4);
+    min-height: 34px; padding: 0 10px;
     font-family: var(--font-sans);
     font-size: var(--text-base); font-weight: var(--weight-medium);
     line-height: 1; white-space: nowrap;
@@ -1070,6 +1090,13 @@
   @media (min-width: 1024px) {
     .only-narrow { display: none; }
     .only-wide { display: inline-flex; }
+  }
+  @media (max-width: 900px) {
+    /* Điện thoại/tablet hẹp: hai nhóm không đủ chỗ trên một hàng -> xếp dọc trong cùng
+       một khung, vẫn KHÔNG tách thành hai khung rời. */
+    .daybar { display: flex; flex-direction: column; align-items: stretch; width: 100%; }
+    .daybar__split { width: auto; height: 1px; margin: var(--space-1) var(--space-2); }
+    .daybar .segmented { flex-wrap: wrap; }
   }
   @media (max-width: 767px) {
     /* Header 2 tầng trên mobile: thương hiệu + ngôn ngữ, rồi tới ô tìm kiếm */
@@ -2171,7 +2198,8 @@ function sessions(date, has, n, countFiltered) {
     // không còn mẩu rời "Bản sáng cập nhật 10:06" ở dòng dưới.
     const inner = esc(d[1]) + '<span class="segment__n num">' + esc(String(d[2])) + "</span>" +
       (d[3] ? '<span class="segment__t num">' + esc(d[3]) + "</span>" : "");
-    const tip = t("seg_tip", d[1], d[2], d[3]);
+    // Nút "Cả ngày" không gắn với một phiên cụ thể nên không nói "chưa cập nhật"
+    const tip = d[0] === "" ? d[1] + " · " + t("seg_count", d[2]) : t("seg_tip", d[1], d[2], d[3]);
     if (d[4]) {
       return '<a class="segment" aria-current="' + (on ? "page" : "false") + '" href="' + dayHref(date, d[0]) +
         '" title="' + esc(tip) + '">' + inner + "</a>";
@@ -2181,6 +2209,17 @@ function sessions(date, has, n, countFiltered) {
   return '<nav class="sessions" aria-label="' + esc(t("lbl_ed")) + '">' +
       '<div class="segmented" role="group" aria-label="' + esc(t("lbl_ed")) + '">' + segs + "</div>" +
     "</nav>";
+}
+
+/* MỘT thanh chọn cho cả phiên lẫn khu vực: hai nhóm nằm chung một khung, ngăn bằng
+   vạch mảnh. Giữ nguyên hai control cũ (sessions / regionSwitch) để liên kết và ngữ
+   nghĩa không đổi — chỉ khác là chúng được ghép vào cùng một thanh. */
+function dayBar(date, has, n, countFiltered, dem) {
+  return '<div class="daybar">' +
+      sessions(date, has, n, countFiltered) +
+      '<span class="daybar__split" aria-hidden="true"></span>' +
+      regionSwitch(date, dem) +
+    "</div>";
 }
 
 /* Một dòng phụ duy nhất: giờ cập nhật từng phiên · câu giải thích phiên.
@@ -2217,9 +2256,10 @@ function dayMeta(has) { return dayLead(has, null, null, false, 0, 0, []); }
    nút chuyển ngày. Không còn khối hero chiếm nửa màn hình đầu. */
 /* Chuyển khu vực: Trong nước / Quốc tế — cùng nguồn với bộ lọc trong "Lọc tin". */
 function regionSwitch(date, dem) {
+  // Nhãn ngắn (Trong nước / Quốc tế / Tất cả) vì thanh này nằm chung hàng với bộ chọn phiên.
   const defs = [["", t("region_all"), dem.dom + dem.intl],
-                ["dom", t("region_trong_nuoc"), dem.dom],
-                ["intl", t("region_quoc_te"), dem.intl]];
+                ["dom", t("dom_label"), dem.dom],
+                ["intl", t("intl_label"), dem.intl]];
   const segs = defs.map(function (d) {
     const on = state.region === d[0];
     const href = d[0] ? regionHref(date, d[0]) : regionHref(date, "");
@@ -2499,8 +2539,7 @@ async function renderDay(date, keepScroll) {
   // cột phải giữ phần chú thích và báo cáo PDF nên tin đầu tiên hiện ra ngay.
   let html = '<div class="dayhead">' + dayHead(date, lead) +
       '<div class="daycontrols">' +
-        sessions(date, has, data._n, filtered ? shown : undefined) +
-        regionSwitch(date, demKV) +
+        dayBar(date, has, data._n, filtered ? shown : undefined, demKV) +
       "</div>" +
     "</div>";
 

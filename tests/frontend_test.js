@@ -734,6 +734,34 @@ test("vòng 23: bỏ dải 'Bắt đầu từ đâu', tin đầu tiên lên ngay
   assert.ok(/function capNhatTienDo/.test(html) && /id="readbar"/.test(html), "mất thanh tiến độ đọc");
 });
 
+test("vòng 24: hai bộ chọn nằm chung MỘT thanh, không còn hai khung riêng", () => {
+  const html = fs.readFileSync(path.join(DOCS, "index.html"), "utf8");
+  const css = html.slice(html.indexOf("<style>"), html.indexOf("</style>"));
+  // một khung duy nhất bọc cả hai nhóm, có vạch ngăn ở giữa
+  assert.ok(/function dayBar/.test(html), "thiếu hàm ghép thanh chọn");
+  const bar = (css.match(/\.daybar\s*\{[^}]*\}/) || [""])[0];
+  assert.ok(/display:\s*inline-flex/.test(bar), "thanh chọn phải là một khung inline-flex");
+  assert.ok(/border:\s*1px solid var\(--color-border\)/.test(bar), "thanh chọn thiếu viền chung");
+  assert.ok(/\.daybar__split\s*\{[^}]*width:\s*1px/.test(css), "thiếu vạch ngăn giữa hai nhóm");
+  // nhóm con bỏ viền/nền riêng để không thành 2 khung
+  assert.ok(/\.daybar \.segmented\s*\{[^}]*border:\s*0/.test(css), "nhóm con vẫn còn viền riêng");
+
+  const s2 = dungSandbox();
+  s2.state.lang = "vi"; s2.state.ed = ""; s2.state.region = "";
+  const out = s2.dayBar("2026-12-07",
+    { sang: { generated_at: "07:31 ngày 07/12/2026" }, chieu: { generated_at: "16:31 ngày 07/12/2026" } },
+    { sang: 65, chieu: 62 }, undefined, { dom: 4, intl: 3 });
+  assert.strictEqual((out.match(/class="daybar"/g) || []).length, 1, "phải chỉ có MỘT thanh");
+  assert.strictEqual((out.match(/class="daybar__split"/g) || []).length, 1, "thiếu đúng một vạch ngăn");
+  assert.ok(/class="sessions"/.test(out) && /class="regions"/.test(out), "thiếu một trong hai bộ chọn");
+  // nhãn khu vực phải ngắn để hai nhóm lọt một hàng
+  const chu = out.replace(/<[^>]+>/g, " ");
+  assert.ok(!/Tin trong nước/.test(chu) && /Trong nước/.test(chu), "nhãn khu vực còn quá dài");
+  // ngày mới nhất vẫn phải có cả 2 nhóm như hành vi cũ
+  assert.strictEqual((out.match(/class="segment"/g) || []).length, 3, "mất nút phiên");
+  assert.strictEqual((out.match(/class="rseg"/g) || []).length, 3, "mất nút khu vực");
+});
+
 test("dải chỉ báo: có thời lượng đọc thật, không lặp ô sáng/chiều", () => {
   const tick = sb.tickerMetrics({ _n: { sang: 70, chieu: 51 }, editions: {}, sections: [
     { id: "trong-nuoc", items: [{ source: "A", title: "a b c", summary: "d e f" }] }] });
@@ -969,7 +997,9 @@ test("regionSwitch(): 3 tab, có số đếm, tab đang chọn được đánh d
   assert.ok(/aria-current="page"/.test(out.slice(out.indexOf("r=intl") - 200)), "tab quốc tế phải đang chọn");
   assert.strictEqual((out.match(/aria-current="page"/g) || []).length, 1, "chỉ một tab được chọn");
   const chu = out.replace(/<[^>]+>/g, " ");
+  // Thanh này nằm chung hàng với bộ chọn phiên nên dùng nhãn NGẮN (Trong nước / Quốc tế)
   assert.ok(/tất cả/i.test(chu) && /trong nước/i.test(chu) && /quốc tế/i.test(chu), "thiếu nhãn tiếng Việt: " + chu);
+  assert.ok(!/tin trong nước/i.test(chu), "nhãn còn dài, sẽ đẩy thanh chọn xuống hai hàng");
   assert.ok(/class="rseg__n num">7<\/span>/.test(out), "tab 'Tất cả' phải có tổng 7 tin");
   assert.ok(/role="group"/.test(out), "thiếu ngữ nghĩa nhóm cho trình đọc màn hình");
 });
