@@ -788,7 +788,7 @@
   .act svg { width: 14px; height: 14px; }
   .act:hover { color: var(--color-brand); background: var(--color-surface-alt); border-color: var(--color-border); }
   .act[aria-pressed="true"] { color: var(--color-gold); }
-  .act[data-done] { color: var(--color-success, #059669); }
+  .act[data-done] { color: var(--color-success); }
 
   /* ---------- Chế độ song ngữ: VI trái · EN phải ---------- */
   .story--bi {
@@ -1065,10 +1065,25 @@
     .segment__n { font-size: var(--text-2xs); }
   }
 
+  /* ---------- Dải cảnh báo: kho dữ liệu đã lâu chưa cập nhật ---------- */
+  .stalewrap { max-width: var(--container-max); margin: 0 auto; padding: 0 var(--space-6); }
+  .stale {
+    display: flex; align-items: flex-start; gap: var(--space-3);
+    margin: var(--space-4) 0 0; padding: var(--space-3) var(--space-4);
+    background: var(--color-stale-bg); border: 1px solid var(--color-stale-line);
+    border-radius: var(--radius-md); color: var(--color-stale-ink);
+    font-size: var(--text-sm); line-height: var(--leading-relaxed);
+  }
+  .stale[hidden] { display: none; }
+  .stale svg { flex: 0 0 auto; width: 16px; height: 16px; margin-top: 1px; }
+  .stale__text { margin: 0; }
+  .stale strong { font-weight: 600; }
+  @media print { .stalewrap { display: none; } }
+
   /* ---------- In ---------- */
   @media print {
     .masthead, .chipsbar, .history, .rail, .pdfcard, .sitefoot, .scrim, .sessions, .daynav, .only-narrow { display: none; }
-    body { background: #fff; color: #000; }
+    body { background: var(--color-on-brand); color: var(--color-text-primary); }
     .shell { display: block; padding: 0; max-width: none; }
     main { max-width: none; }
     .story { break-inside: avoid; }
@@ -1180,6 +1195,13 @@
   <div class="chipsbar__inner">
     <div class="chips" id="chips" aria-live="polite"></div>
   </div>
+</div>
+
+<div class="stalewrap">
+  <p class="stale" id="stale" hidden role="status">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><path d="M12 16.5v.01"/></svg>
+    <span class="stale__text" id="staletext"></span>
+  </p>
 </div>
 
 <div class="scrim" id="scrim" hidden></div>
@@ -1324,6 +1346,8 @@ const I18N = {
     updated_at: function (g) { return "Cập nhật " + g; },
     last_updated: function (g) { return "Cập nhật lần cuối " + g; },
     no_update: "Chưa cập nhật",
+    stale_title: "Bản tin chưa được cập nhật hôm nay.",
+    stale_body: function (gio) { return "Bản mới nhất hiện có là bản lúc " + gio + ". Bản tin thường được cập nhật vào khoảng 8 giờ sáng và 17 giờ chiều mỗi ngày."; },
     pdf_title: "Báo cáo PDF", pdf_sub: function (d) { return "Bản tin ngày " + d + " · 3 phiên bản"; },
     dl_vi: "Tiếng Việt", dl_en: "Tiếng Anh", dl_bi: "Song ngữ",
     dl_na: "Chưa có",
@@ -1435,6 +1459,8 @@ const I18N = {
     updated_at: function (g) { return "Updated " + g; },
     last_updated: function (g) { return "Last updated " + g; },
     no_update: "Not published yet",
+    stale_title: "Today's edition has not been updated yet.",
+    stale_body: function (gio) { return "The latest available edition was published at " + gio + ". New editions usually arrive around 8am and 5pm (Vietnam time)."; },
     pdf_title: "PDF report", pdf_sub: function (d) { return "Briefing for " + d + " · 3 editions"; },
     dl_vi: "Vietnamese", dl_en: "English", dl_bi: "Bilingual",
     dl_na: "Not available",
@@ -2425,6 +2451,7 @@ function route() {
   state.sec = p.get("s") || "";
   state.ed = p.get("e") === "sang" || p.get("e") === "chieu" ? p.get("e") : "";
   state.view = p.get("v") === "bi" ? "bilingual" : "single";
+  veCanhBaoCu();
   state.region = p.get("r") === "dom" || p.get("r") === "intl" ? p.get("r") : "";
   document.querySelectorAll(".regionpick__btn").forEach(function (b) {
     b.setAttribute("aria-pressed", b.getAttribute("data-region") === state.region ? "true" : "false");
@@ -2573,6 +2600,36 @@ document.querySelector(".masthead .brand").addEventListener("click", function (e
 
 window.addEventListener("hashchange", route);
 
+/* ------------------- Cảnh báo khi kho đã lâu chưa có bản mới -------------------
+   Bản tin chạy tự động 2 lần/ngày (≈8h sáng, ≈17h chiều giờ VN). Nếu ngày mới nhất trong
+   index.json đã cũ hơn NGAY_CU_SAU_GIO giờ thì hiện dải nhắc — để người đọc biết là chưa có
+   bản mới, chứ không tưởng là trang bị hỏng. Chỉ đọc dữ liệu đã có, không gọi mạng ngoài. */
+const NGAY_CU_SAU_GIO = 30;
+
+function canhBaoCu(info, bayGio) {
+  if (!info) return "";
+  // Lấy bản mới nhất: ưu tiên ngày đầu danh sách, nếu chưa có thì tự tìm ngày lớn nhất.
+  const khoa = (state.days && state.days[0]) || Object.keys(info).sort().pop();
+  const ban = info[khoa];
+  if (!ban || !ban.date) return "";
+  const gio = Date.parse(ban.date + "T" + (ban.generated || "").slice(0, 5) + ":00");
+  const luc = isNaN(gio) ? Date.parse(ban.date + "T00:00:00") : gio;
+  if (isNaN(luc)) return "";
+  const tre = (bayGio.getTime() - luc) / 3600000;
+  if (tre < NGAY_CU_SAU_GIO) return "";
+  const lucVn = fmtDate(ban.date) + " · " + (ban.generated || "").slice(0, 5);
+  return "<strong>" + esc(t("stale_title")) + "</strong> " + esc(t("stale_body", lucVn));
+}
+
+function veCanhBaoCu() {
+  const hop = $("stale");
+  const chu = $("staletext");
+  if (!hop || !chu) return;
+  const noiDung = canhBaoCu(state.info, new Date());
+  chu.innerHTML = noiDung;
+  hop.hidden = !noiDung;
+}
+
 /* ------------------------------ Khởi động ------------------------------ */
 async function init() {
   state.lang = readLang(getParams());
@@ -2595,6 +2652,7 @@ async function init() {
   });
   renderSide(null);
   capNhatChieuCaoHeader();
+  veCanhBaoCu();
   route();
 }
 init();

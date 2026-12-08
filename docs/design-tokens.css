@@ -79,6 +79,12 @@
   --color-danger:           #9B2C2C;
   --color-gold:             #A9822F;
 
+  /* ── Trạng thái dữ liệu (dải cảnh báo khi kho đã lâu chưa cập nhật) ──
+     Nền vàng nhạt + chữ nâu đậm, cùng tông với nhãn phiên sáng nhưng đậm hơn để đọc rõ. */
+  --color-stale-bg:         #FBF3E2;
+  --color-stale-line:       #E6D3A8;
+  --color-stale-ink:        #6B4913;   /* 8.6:1 trên --color-stale-bg */
+
   /* ── Nhãn phiên trong "Lịch sử bản tin": buổi sáng = nâu mật ong, buổi chiều = xanh mòng két ──
      Cặp màu đối lập ấm/lạnh, cùng tông xuất bản (không dùng traffic-light), tương phản ≥ 5:1. */
   --color-pill-morning-ink:   #7A5B16;   /* 6.30:1 trên trắng */
@@ -232,6 +238,11 @@
     --color-pill-afternoon-ink:  #86D3BD;
     --color-pill-afternoon-bg:   #14261F;
     --color-pill-afternoon-line: #26443A;
+
+    /* Dải cảnh báo dữ liệu cũ: nền nâu vàng trầm, chữ sáng */
+    --color-stale-bg:        #2A2314;
+    --color-stale-line:      #4C4022;
+    --color-stale-ink:       #EBCE96;
 
     --color-mark:           #463A15;
     --color-mark-ink:       #F3EEDC;

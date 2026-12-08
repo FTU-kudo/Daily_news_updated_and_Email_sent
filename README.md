@@ -116,6 +116,13 @@ khởi động được (máy thiếu `libpango`), hệ thống **tự chuyển 
   mục, nhãn phiên, thông báo rỗng/lỗi, và **nhãn nút tải**. Tên riêng, mã cổ phiếu, chỉ số
   (VN-Index, HOSE…) không bị dịch.
 
+### Cảnh báo khi bản tin chưa cập nhật
+
+Trang tự đối chiếu ngày mới nhất trong `data/index.json` với đồng hồ máy người đọc: nếu bản mới nhất
+đã cũ hơn **30 giờ** (bản tin chạy 2 lần/ngày nên bình thường không bao giờ quá 12 giờ), một dải cảnh
+báo nhỏ hiện phía trên nội dung, nêu rõ bản gần nhất là bản nào và giờ nào. Mục đích: người đọc biết
+là *chưa có bản mới*, chứ không tưởng trang bị hỏng. Dải này ẩn khi in giấy và không gọi mạng ngoài.
+
 ### Thiết kế (bản 12/2026, tinh chỉnh vòng 13 — *Quiet Intelligence / Editorial Briefing*)
 
 Hướng thiết kế: **nội dung dẫn dắt, công cụ lùi lại**. Giao diện là một mặt báo tài chính, không phải
@@ -208,9 +215,30 @@ Ghi chú: `PHIEN=sang|chieu` ép phiên khi chạy thử; `ENABLE_EMAIL=true` m�
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q tests/          # 61 test: PDF, kho lưu trữ, quy trình, an toàn khóa bí mật
-node tests/frontend_test.js         # 62 test giao diện (cần Node.js >= 18)
+python -m pytest -q tests/          # 78 test: PDF, kho lưu trữ, quy trình, soát dữ liệu, an toàn khóa bí mật
+node tests/frontend_test.js         # 73 test giao diện (cần Node.js >= 18)
+python -m tools.soat_du_lieu        # soát chất lượng kho thật; --nghiem-khac = chỉ báo lỗi, thoát mã 1
 ```
+
+Ba lớp kiểm thử này chạy tự động trên **mọi pull request** qua workflow `ci.yml` — nhờ vậy ba loại lỗi
+từng xảy ra (test giao diện vỡ âm thầm, bản tin thiếu bản dịch, hex lọt ra ngoài design tokens) không
+thể lọt vào `main` nữa.
+
+### Soát chất lượng kho (`tools/soat_du_lieu.py`)
+
+Đọc toàn bộ `docs/data/*.json` và phân loại phát hiện thành **lỗi** (chặn merge) và **cảnh báo**:
+
+| Mức | Mã | Nghĩa |
+|---|---|---|
+| Lỗi | `thieu_tieu_de`, `thieu_tom_tat` | tin tiếng Việt thiếu nội dung |
+| Lỗi | `thieu_title_en`, `thieu_summary_en` | thiếu bản dịch tiếng Anh |
+| Lỗi | `loi_api`, `loi_api_en` | còn câu thay thế do AI lỗi (`Lỗi xử lý API.`, `No summary available.`…) |
+| Lỗi | `chua_dich` | bản tiếng Anh còn nguyên tiếng Việt (≥ 6 dấu, hoặc ≥ 15% ký tự có dấu) |
+| Lỗi | `index_thieu`, `index_thua`, `ngay_rong` | `index.json` lệch với file ngày, hoặc file ngày rỗng |
+| Cảnh báo | `trung_tieu_de` | cùng một tin nằm ở cả phiên sáng và chiều |
+
+Ngưỡng `chua_dich` cố ý bỏ qua tên riêng/địa danh có dấu (`Flávio`, `Phú Quý`, `Long Thành`) — đo
+trên kho thật, tỷ lệ dấu cao nhất ở những câu đã dịch đúng là 4%.
 
 * `tests/test_pdf_report.py` — mô hình dữ liệu đa ngữ, tách nội dung vi/en, không in chuỗi lỗi API,
   thoát HTML, URL không hợp lệ, PDF hợp lệ (magic bytes), dấu tiếng Việt, nội dung tiếng Anh,
@@ -255,6 +283,8 @@ hôm sau lại xếp ngày MỚI lên trước — nên tin cũ có thể nằm 
 | `daily_news.yml` | `workflow_dispatch` (gọi từ cron-job.org lúc 7h30 & 16h30) | Cài đặt → **chạy kiểm thử** → `--build` → `--publish` (3 PDF, kho, email nếu bật) → commit `docs/` → deploy Pages |
 | `dich_bu_tieng_anh.yml` | Chạy tay | Dịch bù số lớn tin cũ (`dich_bu.py`) → commit `docs/data` → deploy Pages |
 | `xuat_bu_pdf.yml` | Chạy tay | Xuất bù PDF tiếng Anh / song ngữ cho khoảng ngày → commit `docs/` → deploy Pages |
+| `ci.yml` | Mọi pull request + push lên `main` | Chạy 73 test giao diện + 78 test Python + soát kho thật. **Không** gọi AI, không cần secret. |
+| `canh_bao_that_bai.yml` | Khi một trong các workflow trên kết thúc | Tự mở Issue (nhãn `canh-bao-tu-dong`) kèm log + cách xử lý khi workflow đỏ; **tự đóng** khi chạy thành công trở lại. |
 
 Quy tắc chịu lỗi: một nguồn tin lỗi, một lần gọi Gemini lỗi, một ngôn ngữ PDF lỗi, Drive lỗi hay
 email lỗi **chỉ được ghi log** — PDF đã tạo và dữ liệu đã lưu vẫn nguyên vẹn (riêng lỗi ghi kho dữ liệu

@@ -207,7 +207,8 @@ function dungSandbox(bomBoInit = true) {
     " globalThis.fold = fold; globalThis.highlight = highlight; globalThis.parseQuery = parseQuery;" +
     " globalThis.itemHtml = itemHtml; globalThis.dayHead = dayHead; globalThis.sessions = sessions;" +
     " globalThis.pdfCard = pdfCard; globalThis.pdfCho = pdfCho; globalThis.dayNote = dayNote; globalThis.renderSide = renderSide;" +
-    " globalThis.sessions = sessions; globalThis.dayMeta = dayMeta; globalThis.tickerMetrics = tickerMetrics; globalThis.demNguon = demNguon; globalThis.moTa = moTa; globalThis.biHtml = biHtml; globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel; globalThis.khuVucSection = khuVucSection; globalThis.demKhuVuc = demKhuVuc; globalThis.regionHref = regionHref; globalThis.dayHref = dayHref; globalThis.regionSwitch = regionSwitch; globalThis.getParams = getParams;";
+    " globalThis.sessions = sessions; globalThis.dayMeta = dayMeta; globalThis.tickerMetrics = tickerMetrics; globalThis.demNguon = demNguon; globalThis.moTa = moTa; globalThis.biHtml = biHtml; globalThis.catName = catName; globalThis.fmtDate = fmtDate; globalThis.thu = thu; globalThis.secLabel = secLabel; globalThis.khuVucSection = khuVucSection; globalThis.demKhuVuc = demKhuVuc; globalThis.regionHref = regionHref; globalThis.dayHref = dayHref; globalThis.regionSwitch = regionSwitch; globalThis.getParams = getParams;" +
+    " globalThis.canhBaoCu = canhBaoCu; globalThis.NGAY_CU_SAU_GIO = NGAY_CU_SAU_GIO;";
   vm.createContext(sandbox);
   vm.runInContext(ma, sandbox);
   return sandbox;
@@ -220,6 +221,42 @@ test("sandbox chạy được và đủ hàm dựng khối", () => {
    "pdfCho", "ganSuKienTai", "switchLang", "rankItem", "highlight", "fold", "parseQuery",
    "renderChips", "resetFilters", "openHistory", "closeHistory", "applyStatic", "route"]
     .forEach((ten) => assert.strictEqual(typeof sb[ten], "function", "thiếu hàm " + ten));
+});
+
+test("không còn mã màu viết cứng trong index.html (chỉ dùng token)", () => {
+  const toanBo = html.replace(/design-tokens\.css/g, "");
+  const mai = toanBo.match(/#[0-9A-Fa-f]{3,8}\b/g) || [];
+  assert.deepStrictEqual(mai, [], "còn hex cứng trong trang: " + mai.join(", "));
+  assert.ok(/\.act\[data-done\]\s*\{\s*color:\s*var\(--color-success\);/.test(css),
+    "nút trạng thái phải dùng token --color-success (không kèm giá trị dự phòng)");
+});
+
+test("cảnh báo khi kho đã lâu chưa có bản mới", () => {
+  const ban = { date: "2026-12-08", generated: "10:00 ngày 08/12/2026" };
+  assert.strictEqual(sb.canhBaoCu({ "2026-12-08": ban }, new Date("2026-12-08T10:00:00")), "",
+    "vừa cập nhật xong thì không được cảnh báo");
+
+  const cu = sb.canhBaoCu({ "2026-12-08": ban }, new Date("2026-12-09T16:00:00"));
+  assert.ok(cu.includes("08/12/2026"), "cảnh báo phải nêu bản mới nhất đang có");
+  assert.ok(cu.includes("10:00"), "cảnh báo phải nêu giờ của bản mới nhất");
+  assert.ok(/chưa được cập nhật/.test(cu), "thiếu câu giải thích cho người đọc");
+  assert.ok(sb.NGAY_CU_SAU_GIO >= 12, "ngưỡng cảnh báo quá thấp, bản tin 2 lần/ngày sẽ báo sai");
+
+  const s = dungSandbox();
+  s.state.lang = "en";
+  const cuEn = s.canhBaoCu({ "2026-12-08": ban }, new Date("2026-12-09T16:00:00"));
+  assert.ok(/not been updated/i.test(cuEn), "bản tiếng Anh phải có câu riêng");
+});
+
+test("dải cảnh báo có markup, ARIA và không in ra khi in giấy", () => {
+  assert.ok(/<p class="stale" id="stale" hidden role="status">/.test(html), "thiếu dải cảnh báo (ẩn sẵn)");
+  assert.ok(/id="staletext"/.test(html), "thiếu chỗ đặt nội dung cảnh báo");
+  assert.ok(/@media print \{ \.stalewrap \{ display: none; \} \}/.test(css), "dải cảnh báo không được in ra");
+  assert.ok(/\.stale \{[^}]*background:\s*var\(--color-stale-bg\)/.test(css), "dải cảnh báo phải dùng token màu");
+  const fg = (new RegExp("--color-stale-ink:\\s*(#[0-9A-Fa-f]{6})").exec(tokens) || [])[1];
+  const bg = (new RegExp("--color-stale-bg:\\s*(#[0-9A-Fa-f]{6})").exec(tokens) || [])[1];
+  assert.ok(fg && bg, "thiếu token màu cho dải cảnh báo");
+  assert.ok(contrast(fg, bg) >= 4.5, "chữ cảnh báo chỉ đạt " + contrast(fg, bg).toFixed(2) + ":1");
 });
 
 /* ================= 3. Chuỗi song ngữ ================= */
