@@ -1112,6 +1112,36 @@ test("nhãn S/C dùng màu theo token, không viết mã màu trực tiếp", ()
   assert.ok(/border-style:\s*dashed|border:\s*1px dashed/.test(off[1]), "nhãn chưa có tin phải viền nét đứt");
 });
 
+test("lịch sử bản tin: cột S/C thẳng hàng — dot và count luôn giữ chỗ ở mọi hàng", () => {
+  // Nguyên nhân cũ: meta canh phải mà dot chỉ hiện khi có PDF EN, count 2–3 chữ số → cột S/C xô lệch.
+  const s2 = dungSandbox();
+  s2.state.lang = "vi"; s2.state.region = ""; s2.state.ed = "";
+  s2.state.days = ["2026-12-08", "2026-12-07", "2026-12-06"];
+  s2.state.info = {
+    // không có PDF EN/Song ngữ → dot phải ẩn nhưng VẪN giữ chỗ
+    "2026-12-08": { count: 70, editions: ["sang"], ed_counts: { sang: 70, chieu: 0 } },
+    "2026-12-07": { count: 127, editions: ["sang", "chieu"], ed_counts: { sang: 65, chieu: 62 } },
+    "2026-12-06": { count: 5, editions: ["chieu"], ed_counts: { sang: 0, chieu: 5 } },
+  };
+  s2.renderSide();
+  const html2 = s2.$nodes.get("sidelist").innerHTML;
+  const rows = html2.split('<a class="dayrow');
+  rows.shift();
+  assert.strictEqual(rows.length, 3, "cần đúng 3 hàng ngày");
+  rows.forEach((r, i) => {
+    assert.strictEqual((r.match(/class="dayrow__dot/g) || []).length, 1,
+      `hàng ${i}: mỗi hàng phải có đúng 1 chỗ dot (kể cả khi ẩn)`);
+    assert.strictEqual((r.match(/<span class="edbadge[ "]/g) || []).length, 2,
+      `hàng ${i}: mỗi hàng phải có đủ 2 nhãn S/C`);
+    assert.ok(/class="dayrow__count num"/.test(r), `hàng ${i}: thiếu ô count`);
+  });
+  assert.ok(/dayrow__dot--off/.test(html2), "hàng chưa có PDF song ngữ phải dùng dot ẩn giữ chỗ");
+  const count = /\.dayrow__count\s*\{([^}]*)\}/.exec(css);
+  assert.ok(count && /min-width:\s*3ch/.test(count[1]), "ô count phải min-width 3ch để cột S/C không xô lệch");
+  const dotOff = /\.dayrow__dot--off\s*\{([^}]*)\}/.exec(css);
+  assert.ok(dotOff && /visibility:\s*hidden/.test(dotOff[1]), "thiếu rule .dayrow__dot--off giữ chỗ dot");
+});
+
 /* --- 7. Song ngữ đầy đủ cho các phần mới --- */
 test("mọi nhãn mới của vòng 13 có đủ bản VI và EN", () => {
   const can = ["region_title", "lbl_region", "region_all", "region_trong_nuoc", "region_quoc_te",

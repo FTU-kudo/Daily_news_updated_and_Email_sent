@@ -443,9 +443,11 @@
   .dayrow__date { font-size: var(--text-md); font-weight: var(--weight-medium); line-height: 1.3; }
   .dayrow__week { font-size: var(--text-sm); color: var(--color-text-muted); white-space: nowrap; }
   .dayrow__meta { margin-left: auto; display: flex; align-items: center; gap: var(--space-2); }
-  .dayrow__count { font-size: var(--text-sm); color: var(--color-text-muted); }
+  /* Ô count cố định 3 chữ số + dot luôn có chỗ (kể cả khi ẩn) → cột S/C các hàng thẳng hàng */
+  .dayrow__count { font-size: var(--text-sm); color: var(--color-text-muted); min-width: 3ch; text-align: right; }
   .dayrow.is-active .dayrow__count { color: var(--color-text-secondary); }
   .dayrow__dot { width: 5px; height: 5px; border-radius: var(--radius-full); background: var(--color-gold); }
+  .dayrow__dot--off { background: transparent; visibility: hidden; }
   /* Nhãn phiên: S/C (VI) · M/A (EN). Có tin = nền nhấn; chưa có = mờ, viền nét đứt */
   .edbadges { display: inline-flex; align-items: center; gap: 3px; }
   .edbadge {
@@ -2059,7 +2061,10 @@ function renderSide(active) {
     const rows = byMonth[m].map(function (d) {
       const inf = state.info[d] || {};
       const co = pdfCho(d);
-      const dot = (co.en || co.bilingual) ? '<span class="dayrow__dot" title="' + esc(t("day_dot")) + '"></span>' : "";
+      // Dot luôn xuất hiện (ẩn đi nếu ngày chưa có PDF Song ngữ/EN) để cột S/C các hàng thẳng hàng.
+      const dotCo = !!(co.en || co.bilingual);
+      const dot = '<span class="dayrow__dot' + (dotCo ? "" : " dayrow__dot--off") + '"' +
+        (dotCo ? ' title="' + esc(t("day_dot")) + '"' : ' aria-hidden="true"') + "></span>";
       // Nhãn S/C phản ánh dữ liệu thật: có tin của phiên đó hay chưa.
       const eds = inf.editions || [];
       const nSang = inf.ed_counts ? inf.ed_counts.sang : (eds.indexOf("sang") !== -1 ? 1 : 0);
