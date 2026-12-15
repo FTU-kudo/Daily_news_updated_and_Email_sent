@@ -39,8 +39,10 @@ jobs:
         with:
           python-version: "3.11"
 
+      # requirements-dev.txt gồm cả requirements.txt + pytest + pyyaml (tests/ cần).
+      # Chỉ cài requirements.txt rồi chạy pytest sẽ chết với "No module named pytest".
       - name: Cai dat thu vien Python
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Kiem thu truoc khi dọn (không sửa gì khi test đỏ)
         run: python -m pytest -q tests/

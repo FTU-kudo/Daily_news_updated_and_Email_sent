@@ -50,8 +50,9 @@ jobs:
             ttf-mscorefonts-installer fonts-symbola
           sudo fc-cache -f -v
 
+      # requirements-dev.txt gồm cả requirements.txt + pytest + pyyaml (tests/ cần).
       - name: Cai dat thu vien Python
-        run: pip install -r requirements.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Kiem thu
         run: python -m pytest -q tests/

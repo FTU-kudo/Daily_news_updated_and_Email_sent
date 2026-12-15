@@ -10,6 +10,7 @@ Sự cố đã xảy ra (08/12/2026):
 Test ở đây đọc thẳng file YAML để bắt hai loại lỗi đó trước khi merge.
 """
 import os
+import re
 import sys
 
 import pytest
@@ -115,3 +116,37 @@ def test_daily_news_deploy_dung_chung_nhom_pages_va_co_thu_lai():
     # lần deploy đầu phải continue-on-error để còn cơ hội thử lại
     dau = [b for b in job["steps"] if (b.get("uses") or "").startswith("actions/deploy-pages")]
     assert dau and dau[0].get("continue-on-error") is True, "lần deploy đầu chưa cho phép thử lại"
+
+
+def test_workflow_chay_pytest_phai_cai_dat_pytest():
+    """Sự cố run 49364878930 (don-kho, 07/12/2026): `No module named pytest`.
+
+    `don_kho.yml` và `xuat_bu_pdf.yml` chỉ cài requirements.txt (không có pytest) rồi chạy
+    `python -m pytest` → job chết ngay bước kiểm thử, kho không được dọn.
+    Quy tắc: workflow nào chạy pytest thì phải cài pytest TRƯỚC — qua requirements-dev.txt,
+    hoặc `pip install ... pytest` đứng trước `python -m pytest` trong cùng lệnh (như kho_lanh.yml).
+    """
+    for ten in sorted(os.listdir(WF)):
+        if not ten.endswith((".yml", ".yaml")):
+            continue
+        bp = _wf(ten)
+        for job in (bp.get("jobs") or {}).values():
+            steps = job.get("steps") or []
+            # gom lệnh theo thứ tự, cắt ở bước pytest đầu tiên
+            vong = []
+            for b in steps:
+                lenh = b.get("run") or ""
+                vong.append(lenh)
+                if "pytest" in lenh:
+                    break
+            vong = "\n".join(vong)
+            if "python -m pytest" not in vong:
+                continue  # workflow này không chạy pytest
+            truoc_lenh_pytest = vong.split("python -m pytest")[0]
+            cai_du = "requirements-dev.txt" in truoc_lenh_pytest or re.search(
+                r"pip install[^\n&]*pytest", truoc_lenh_pytest
+            )
+            assert cai_du, (
+                f"{ten}: chạy pytest nhưng chưa cài pytest trước đó "
+                "(cần pip install -r requirements-dev.txt hoặc pip install ... pytest)"
+            )
