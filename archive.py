@@ -26,6 +26,7 @@ import re
 import sys
 import json
 import shutil
+from copy import deepcopy
 from datetime import datetime, timedelta
 
 import pandas as pd
@@ -88,6 +89,43 @@ def phien_tu_gio(chuoi):
     if not m:
         return "sang"
     return "chieu" if int(m.group(1)) >= MOC_CHIEU else "sang"
+
+
+RE_GIO_DANG = re.compile(r"(?<!\d)([01]?\d|2[0-3]):[0-5]\d(?!\d)")
+
+
+def phien_tu_gio_dang(chuoi):
+    """Giờ đăng của một tin -> phiên; khác với giờ tổng hợp của cả bản tin.
+
+    Chấp nhận `26/12/2026 17:49` và ISO `2026-12-26T17:49`. Không đoán khi thiếu giờ.
+    """
+    m = RE_GIO_DANG.search(str(chuoi or ""))
+    if not m:
+        raise ValueError(f"Không đọc được giờ đăng: {chuoi!r}")
+    return "sang" if int(m.group(1)) < MOC_CHIEU else "chieu"
+
+
+def gan_phien_theo_gio(goi):
+    """Gán lại `ed` theo giờ đăng, dùng cho khôi phục đã được xác nhận.
+
+    Kiểm tra toàn bộ giờ trước khi sửa nên dữ liệu lỗi không bị thay đổi dở dang.
+    Không đụng tiêu đề, tóm tắt, link, `editions` hay `generated_at`.
+    """
+    da_xac_thuc = []
+    for muc in (goi or {}).get("sections", []):
+        for it in muc.get("items", []):
+            try:
+                ed = phien_tu_gio_dang(it.get("time"))
+            except ValueError as e:
+                raise ValueError(f"Tin {it.get('title')!r}: {e}") from e
+            da_xac_thuc.append((it, ed))
+
+    ket_qua = {"sang": 0, "chieu": 0, "da_doi": 0, "tong": len(da_xac_thuc)}
+    for it, ed in da_xac_thuc:
+        ket_qua["da_doi"] += it.get("ed") != ed
+        it["ed"] = ed
+        ket_qua[ed] += 1
+    return ket_qua
 
 
 # ----------------------------------------------------------------------
@@ -200,6 +238,34 @@ def chuan_hoa_ngay_cu(goi):
             if it.get("ed") not in TEN_PHIEN:
                 it["ed"] = mac_dinh
     return goi
+
+
+def goi_cho_phien(goi, ed):
+    """Trả về bản sao chỉ chứa một phiên, để PDF có đúng nhãn/giờ/nội dung phiên đó.
+
+    Không sửa kho gốc. Phiên phải tồn tại trong `editions`; dữ liệu cũ được chuẩn hóa
+    bằng cùng quy tắc với `xay_lai_index()` trước khi lọc.
+    """
+    if ed not in TEN_PHIEN:
+        raise ValueError(f"Phiên không hợp lệ: {ed!r}")
+    ban_sao = chuan_hoa_ngay_cu(deepcopy(goi or {}))
+    editions = ban_sao.get("editions") or {}
+    if ed not in editions:
+        raise ValueError(f"Ngày {ban_sao.get('date')!r} không có phiên {ed!r}")
+
+    ban_sao["editions"] = {ed: deepcopy(editions[ed])}
+    ban_sao["generated_at"] = (editions.get(ed) or {}).get("generated_at") or ban_sao.get("generated_at", "")
+    cac_muc = []
+    for muc in ban_sao.get("sections", []):
+        items = [it for it in muc.get("items", []) if it.get("ed") == ed]
+        if items:
+            muc_rieng = dict(muc)
+            muc_rieng["items"] = items
+            cac_muc.append(muc_rieng)
+    if not cac_muc:
+        raise ValueError(f"Phiên {ed!r} không có tin nên không thể dựng PDF")
+    ban_sao["sections"] = cac_muc
+    return ban_sao
 
 
 def gop_ban_tin(cu, moi_theo_muc, ed, gio_hien_thi, ngay):

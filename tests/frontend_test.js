@@ -537,6 +537,27 @@ test("có segmented control chọn phiên với 3 lựa chọn", () => {
   sb.state.ed = "";
 });
 
+test("Cả ngày luôn hiện tổng 71 khi đang lọc sáng 2 / chiều 69 — cả VI và EN", () => {
+  const s2 = dungSandbox();
+  const has = { sang: { generated_at: "19:02 ngày 26/12/2026" },
+                chieu: { generated_at: "18:58 ngày 26/12/2026" } };
+  const counts = { sang: 2, chieu: 69 };
+
+  s2.state.lang = "vi"; s2.state.ed = "sang";
+  const vi = s2.sessions("2026-12-26", has, counts, 2);
+  const nutDauVi = vi.match(/<a class="segment"[\s\S]*?<\/a>/)[0];
+  assert.ok(/Cả ngày/.test(nutDauVi) && /segment__n num">71</.test(nutDauVi),
+    "khi lọc sáng, Cả ngày vẫn phải là 71 chứ không phải 2");
+  assert.ok(/segment__n num">2</.test(vi) && /segment__n num">69</.test(vi),
+    "số từng phiên phải giữ nguyên");
+
+  s2.state.lang = "en";
+  const en = s2.sessions("2026-12-26", has, counts, 2);
+  const nutDauEn = en.match(/<a class="segment"[\s\S]*?<\/a>/)[0];
+  assert.ok(/Full day/.test(nutDauEn) && /segment__n num">71</.test(nutDauEn),
+    "bản EN cũng phải hiện Full day = 71");
+});
+
 /* ================= 6b. Chế độ song ngữ ================= */
 test("chế độ song ngữ: có nút chuyển, hai cột VI/EN dùng chung dữ liệu", () => {
   const out = sb.biHtml({ title: "Tin tiếng Việt", title_en: "English headline",

@@ -41,7 +41,7 @@ from google.genai import types
 from google.genai.errors import APIError
 
 from archive import (  # kho lưu trữ bản tin (trang GitHub Pages)
-    luu_ban_tin, luu_pdf, xay_lai_index, phien_hien_tai, TEN_PHIEN, _tom_tat_loi_api,
+    luu_ban_tin, luu_pdf, xay_lai_index, phien_hien_tai, goi_cho_phien, TEN_PHIEN, _tom_tat_loi_api,
 )
 from translate_en import dich_kho_luu_tru                   # bản dịch tiếng Anh cho trang web
 from tom_tat_lai import chua_tom_tat_kho                    # tự tóm tắt lại các tin bị lỗi trong kho
@@ -738,10 +738,18 @@ def xuat_pdf_theo_ngon_ngu(ngay, ngon_ngu, thu_muc_ra=None, gio_chay=None):
 
     thu_muc_ra = thu_muc_ra or WORKDIR
     gio_chay = gio_chay or pd.Timestamp.now("Asia/Ho_Chi_Minh")
+    phien = phien_hien_tai()
+    try:
+        goi_pdf = goi_cho_phien(goi, phien)
+    except ValueError as e:
+        print(f"  ⚠️ Không xuất PDF {ngon_ngu}: {e}")
+        return None
     # Tên file duy nhất theo từng lần chạy: không bao giờ ghi đè báo cáo đã tạo trước đó.
     ten = ten_file_pdf(ngon_ngu, gio_chay)
-    print(f"  Đang dựng PDF {ngon_ngu} ({ten})...")
-    meta = tao_bo_pdf(goi, ngon_ngu, thu_muc_ra, tien_to=ten, thoi_diem=gio_chay)[0]
+    print(f"  Đang dựng PDF {ngon_ngu} ({phien}, {ten})...")
+    meta = tao_bo_pdf(goi_pdf, ngon_ngu, thu_muc_ra, tien_to=ten, thoi_diem=gio_chay)[0]
+    if meta.get("edition") != phien:
+        raise RuntimeError(f"PDF {ngon_ngu} lệch phiên: cần {phien}, nhận {meta.get('edition')}")
     print(f"  ✅ PDF {ngon_ngu}: {meta['path']} — {meta['included']} tin"
           + (f", bỏ qua {meta['skipped']} tin chưa có nội dung phù hợp" if meta["skipped"] else ""))
     return meta

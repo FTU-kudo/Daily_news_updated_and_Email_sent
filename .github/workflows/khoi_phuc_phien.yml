@@ -1,0 +1,140 @@
+name: Khoi phuc phien theo gio dang
+
+on:
+  workflow_dispatch:
+    inputs:
+      ngay:
+        description: "Ngay can khoi phuc (YYYY-MM-DD) / Date to recover"
+        required: true
+        type: string
+
+concurrency:
+  group: daily-news
+  cancel-in-progress: false
+
+jobs:
+  khoi-phuc:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      NGAY_KHOI_PHUC: ${{ inputs.ngay }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Cai dat Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Cai dat Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Cai dat thu vien he thong cho WeasyPrint + Font chu
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get update
+          echo "ttf-mscorefonts-installer msttcorefonts/accepted-mscorefonts-eula select true" | sudo debconf-set-selections
+          sudo apt-get install -y \
+            libpango-1.0-0 libpangoft2-1.0-0 libpangocairo-1.0-0 \
+            ttf-mscorefonts-installer fonts-symbola
+          sudo fc-cache -f -v
+
+      - name: Cai dat thu vien Python
+        run: pip install -r requirements-dev.txt
+
+      - name: Kiem thu truoc khi khoi phuc
+        run: |
+          python -m pytest -q tests/
+          node tests/frontend_test.js
+
+      - name: Xem truoc thay doi nhan phien
+        run: python -m tools.gan_phien_theo_gio --ngay "$NGAY_KHOI_PHUC" --xem-truoc
+
+      - name: Gan phien theo gio dang va dung lai PDF
+        run: python -m tools.gan_phien_theo_gio --ngay "$NGAY_KHOI_PHUC"
+
+      - name: Kiem thu va soat lai sau khi khoi phuc
+        run: |
+          python -m pytest -q tests/
+          node tests/frontend_test.js
+          python -m tools.soat_du_lieu --nghiem-khac
+          python -m tools.kiem_tra_kho
+
+      - name: Luu du lieu va PDF da kiem chung
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -- docs/data/_pdf_luu_tru.json
+          git add -f docs/data docs/pdf
+          if git diff --cached --quiet; then
+            echo "Khong co thay doi nao de luu."
+          else
+            git commit -m "Khoi phuc phien $NGAY_KHOI_PHUC theo gio dang"
+            git pull --rebase origin ${{ github.ref_name }}
+            git push origin HEAD:${{ github.ref_name }}
+          fi
+
+      - name: Luu PDF lam Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: khoi-phuc-phien-${{ inputs.ngay }}
+          path: docs/pdf/${{ inputs.ngay }}-*.pdf
+          retention-days: 7
+
+  deploy-site:
+    needs: khoi-phuc
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Checkout ban moi nhat
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Cau hinh Pages
+        uses: actions/configure-pages@v5
+
+      - name: Dong goi thu muc docs
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: docs
+
+      - name: Trien khai len GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Cho goi trang hien ra
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 20
+
+      - name: Trien khai len GitHub Pages (thu lai)
+        id: deployment2
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: Cho goi trang hien ra (lan 2)
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        run: sleep 40
+
+      - name: Trien khai len GitHub Pages (thu lai lan cuoi)
+        id: deployment3
+        if: steps.deployment.outcome == 'failure' && steps.deployment2.outcome == 'failure'
+        uses: actions/deploy-pages@v4

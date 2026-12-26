@@ -30,7 +30,7 @@ GOC = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, GOC)
 
 from archive import (  # noqa: E402
-    PDF_DIR, DATA_DIR, THU_TU_PHIEN, _file_pdf, phien_tu_gio, xay_lai_index,
+    PDF_DIR, DATA_DIR, THU_TU_PHIEN, _file_pdf, phien_tu_gio, goi_cho_phien, xay_lai_index,
 )
 from pdf_report import tao_pdf, tao_pdf_song_ngu  # noqa: E402
 
@@ -74,6 +74,12 @@ def xuat_bu(ngay_tu=None, ngay_den=None, ngon_ngu=("en", "bilingual"), force=Fal
             continue
 
         for ed in _phien_cua_ngay(goi):
+            try:
+                goi_pdf = goi_cho_phien(goi, ed)
+            except Exception as e:
+                thong_ke["loi"] += 1
+                print(f"  ❌ {ngay} ({ed}): không tách được phiên: {e}")
+                continue
             for lang in ngon_ngu:
                 dich = _file_pdf(ngay, ed, lang)
                 if os.path.exists(dich) and not force:
@@ -81,9 +87,9 @@ def xuat_bu(ngay_tu=None, ngay_den=None, ngon_ngu=("en", "bilingual"), force=Fal
                     continue
                 try:
                     if lang == "bilingual":
-                        tao_pdf_song_ngu(goi, dich, ten_file=os.path.basename(dich))
+                        tao_pdf_song_ngu(goi_pdf, dich, ten_file=os.path.basename(dich))
                     else:
-                        tao_pdf(goi, lang, dich, ten_file=os.path.basename(dich))
+                        tao_pdf(goi_pdf, lang, dich, ten_file=os.path.basename(dich))
                     thong_ke["da_tao"] += 1
                     print(f"  ✅ {os.path.basename(dich)}")
                 except Exception as e:
