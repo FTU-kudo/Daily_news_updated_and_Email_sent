@@ -79,6 +79,20 @@ def test_xuat_pdf_ba_ngon_ngu_tu_kho(kho_tam):
     assert ket_qua["vi"]["included"] >= 1
 
 
+def test_xuat_pdf_khong_lech_phien_khi_hai_phien_da_ton_tai(kho_tam, monkeypatch):
+    """Hồi quy chạy ngược 26/12: file `sang` không được ghi nhãn/nội dung `chieu`."""
+    archive.luu_ban_tin(None, None, None, df_quoc_te(), None,
+                        gio_hien_thi="18:58 ngày 26/12/2026", ngay="2026-12-26", phien="chieu")
+    archive.luu_ban_tin(df_trong_nuoc(), None, None, None, None,
+                        gio_hien_thi="19:02 ngày 26/12/2026", ngay="2026-12-26", phien="sang")
+    monkeypatch.setenv("PHIEN", "sang")
+
+    meta = main.xuat_pdf_theo_ngon_ngu("2026-12-26", "vi")
+    assert meta["edition"] == "sang"
+    assert meta["generated_at"] == "19:02 ngày 26/12/2026"
+    assert meta["included"] == 1  # chỉ tin sáng; tin Trái phiếu chỉ đăng web vẫn bị loại
+
+
 def test_chua_co_du_lieu_thi_khong_sap(kho_tam):
     ket_qua, _ = main.xuat_bao_cao_pdf(df_trong_nuoc(), None, None, None, None, ngay="2020-01-01")
     assert ket_qua == {}

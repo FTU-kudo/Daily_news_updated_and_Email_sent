@@ -9,6 +9,7 @@ Mọi thao tác ghi đều diễn ra trong thư mục tạm (tmp_path) — khôn
 import json
 import os
 import sys
+from copy import deepcopy
 
 import pandas as pd
 import pytest
@@ -170,6 +171,68 @@ def test_phien_tu_gio():
     assert archive.phien_tu_gio("16:35 ngày 14/10/2026") == "chieu"
     assert archive.phien_tu_gio("07:31 ngày 14/10/2026") == "sang"
     assert archive.phien_tu_gio("") == "sang"
+
+
+def _goi_phien_mau():
+    return {
+        "date": "2026-12-26", "generated_at": "19:02 ngày 26/12/2026",
+        "editions": {"chieu": {"generated_at": "18:58 ngày 26/12/2026"},
+                     "sang": {"generated_at": "19:02 ngày 26/12/2026"}},
+        "sections": [{"id": "trong-nuoc", "group": "Trong nước", "title": "Điểm tin", "items": [
+            {"time": "26/12/2026 11:59", "title": "Sớm", "summary": "Giữ nguyên A",
+             "link": "https://vidu.vn/a", "ed": "chieu"},
+            {"time": "26/12/2026 12:00", "title": "Trưa", "summary": "Giữ nguyên B",
+             "link": "https://vidu.vn/b", "ed": "sang"},
+            {"time": "2026-12-26T17:49", "title": "Tối", "summary": "Giữ nguyên C",
+             "link": "https://vidu.vn/c", "ed": "sang"},
+        ]}],
+    }
+
+
+def test_gan_phien_theo_gio_dung_moc_va_khong_doi_noi_dung():
+    goi = _goi_phien_mau()
+    editions_truoc = deepcopy(goi["editions"])
+    generated_truoc = goi["generated_at"]
+    ket_qua = archive.gan_phien_theo_gio(goi)
+
+    assert ket_qua == {"sang": 1, "chieu": 2, "da_doi": 3, "tong": 3}
+    assert [it["ed"] for it in goi["sections"][0]["items"]] == ["sang", "chieu", "chieu"]
+    assert [it["title"] for it in goi["sections"][0]["items"]] == ["Sớm", "Trưa", "Tối"]
+    assert [it["summary"] for it in goi["sections"][0]["items"]] == [
+        "Giữ nguyên A", "Giữ nguyên B", "Giữ nguyên C"]
+    assert goi["editions"] == editions_truoc       # giữ mốc chạy thật 18:58 / 19:02
+    assert goi["generated_at"] == generated_truoc
+    assert archive.phien_tu_gio_dang("26/12/2026 11:59") == "sang"
+    assert archive.phien_tu_gio_dang("26/12/2026 12:00") == "chieu"
+
+
+def test_gan_phien_theo_gio_loi_khong_sua_do_dang():
+    goi = _goi_phien_mau()
+    goi["sections"][0]["items"][1]["time"] = "không rõ"
+    truoc = deepcopy(goi)
+    with pytest.raises(ValueError, match="Không đọc được giờ đăng"):
+        archive.gan_phien_theo_gio(goi)
+    assert goi == truoc
+
+
+def test_goi_cho_phien_loc_noi_dung_va_giu_dung_moc():
+    goi = _goi_phien_mau()
+    archive.gan_phien_theo_gio(goi)
+    sang = archive.goi_cho_phien(goi, "sang")
+    chieu = archive.goi_cho_phien(goi, "chieu")
+
+    assert set(sang["editions"]) == {"sang"}
+    assert sang["generated_at"] == "19:02 ngày 26/12/2026"
+    assert [it["title"] for it in sang["sections"][0]["items"]] == ["Sớm"]
+    assert set(chieu["editions"]) == {"chieu"}
+    assert chieu["generated_at"] == "18:58 ngày 26/12/2026"
+    assert [it["title"] for it in chieu["sections"][0]["items"]] == ["Trưa", "Tối"]
+    assert len(goi["sections"][0]["items"]) == 3       # kho gốc không bị lọc
+    assert set(goi["editions"]) == {"sang", "chieu"}
+    rong = deepcopy(goi)
+    rong["sections"][0]["items"] = []
+    with pytest.raises(ValueError, match="không có tin"):
+        archive.goi_cho_phien(rong, "sang")
 
 
 # ----------------------------------------------------------------------
