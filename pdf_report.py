@@ -211,9 +211,33 @@ _RE_LOI_API = re.compile(r"^(lỗi|loi)\b", re.IGNORECASE)
 # ----------------------------------------------------------------------
 # Tiện ích dữ liệu
 # ----------------------------------------------------------------------
+NGUONG_DAU_TUYET_DOI = 6
+NGUONG_DAU_TY_LE = 0.15
+
+
+def dem_dau_tieng_viet(s):
+    """Số ký tự có dấu tiếng Việt trong chuỗi."""
+    return len(_RE_VN.findall(str(s or "")))
+
+
+def ty_le_tieng_viet(s):
+    """Tỷ lệ ký tự chữ có dấu tiếng Việt trên tổng số ký tự chữ."""
+    s = str(s or "")
+    chu = [c for c in s if c.isalpha()]
+    return dem_dau_tieng_viet(s) / len(chu) if chu else 0.0
+
+
 def co_tieng_viet(s):
-    """Chuỗi có chứa chữ cái đặc trưng tiếng Việt hay không."""
-    return bool(_RE_VN.search(str(s or "")))
+    """Phát hiện câu tiếng Việt, không đánh dấu nhầm tên riêng trong câu tiếng Anh.
+
+    Giữ đồng bộ với tools/soat_du_lieu.py: câu tiếng Việt thật có nhiều dấu hoặc
+    mật độ dấu cao; một tên riêng như "Vạn Xuân" trong tiêu đề tiếng Anh thì không.
+    """
+    s = str(s or "")
+    so_dau = dem_dau_tieng_viet(s)
+    ty_le = ty_le_tieng_viet(s)
+    return ((so_dau >= NGUONG_DAU_TUYET_DOI and ty_le > NGUONG_DAU_TY_LE / 3)
+            or ty_le >= NGUONG_DAU_TY_LE)
 
 
 def _s(v):

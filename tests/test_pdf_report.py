@@ -82,6 +82,26 @@ def test_ban_anh_bo_qua_tin_chua_dich():
     assert en["stats"]["skipped"] >= 1       # có tin bị bỏ và được đếm minh bạch
 
 
+def test_ten_rieng_co_dau_trong_tieu_de_anh_khong_bi_chan():
+    """Hồi quy sự cố 26/12: 'Vạn Xuân' là tên riêng, không phải câu tiếng Việt."""
+    tieu_de_vi = "Bài toán ngân sách Marketing: Lời giải từ Agency Việt tại Vạn Xuân Awards 2026"
+    tieu_de_en = "Marketing Budget Puzzle: Solutions from Vietnamese Agencies at Vạn Xuân Awards 2026"
+    goi = kho_mau()
+    goi["sections"][0]["items"].append(_tin(
+        tieu_de_vi,
+        "Sự kiện Vạn Xuân Awards 2026 mang đến lời giải cho bài toán ngân sách marketing.",
+        title_en=tieu_de_en,
+        summary_en="The Vạn Xuân Awards 2026 event provides solutions to the marketing budget allocation puzzle.",
+    ))
+
+    en = pr.du_lieu_bao_cao(goi, "en")
+    cac_tieu_de = [it["title"] for m in en["sections"] for it in m["items"]]
+    assert tieu_de_en in cac_tieu_de
+    assert not pr.co_tieng_viet(tieu_de_en)
+    assert pr.co_tieng_viet(tieu_de_vi)       # vẫn chặn câu tiếng Việt thật
+    assert "Tin chưa có bản dịch" not in cac_tieu_de
+
+
 def test_khong_in_chuoi_loi_api():
     for lang in ("vi", "en"):
         bao_cao = pr.du_lieu_bao_cao(kho_mau(), lang)
