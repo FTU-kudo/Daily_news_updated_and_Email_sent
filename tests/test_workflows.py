@@ -118,6 +118,27 @@ def test_daily_news_deploy_dung_chung_nhom_pages_va_co_thu_lai():
     assert dau and dau[0].get("continue-on-error") is True, "lần deploy đầu chưa cho phép thử lại"
 
 
+def test_daily_news_cho_phep_chay_lai_tung_phien_va_ghi_log_minh_bach():
+    """Khôi phục sáng/chiều phải chọn được phiên; cron không input vẫn dùng auto."""
+    bp = _wf("daily_news.yml")
+    trigger = bp.get("on") or bp.get(True)  # PyYAML 1.1 có thể đọc khóa `on` thành True
+    inputs = trigger["workflow_dispatch"]["inputs"]
+    assert inputs["phien"]["default"] == "auto"
+    assert set(inputs["phien"]["options"]) == {"auto", "sang", "chieu"}
+
+    steps = bp["jobs"]["build-and-publish"]["steps"]
+    chon = _buoc(steps, "Xac dinh phien")
+    assert chon, "thiếu bước chọn/ghi nhận phiên trước khi thu thập tin"
+    lenh_chon = chon.get("run") or ""
+    assert 'echo "PHIEN=$PHIEN_HIEU_LUC" >> "$GITHUB_ENV"' in lenh_chon
+    assert "Thoi diem chay that (VN)" in lenh_chon
+    assert "${{ inputs.phien || 'auto' }}" == (chon.get("env") or {}).get("PHIEN_CHON")
+
+    luu = _buoc(steps, "Luu ban tin vao kho")
+    assert luu and 'PHIEN_TEN="$PHIEN"' in (luu.get("run") or ""), \
+        "tên commit phải dùng đúng phiên đã chọn, không suy đoán lại theo giờ chạy muộn"
+
+
 def test_workflow_chay_pytest_phai_cai_dat_pytest():
     """Sự cố run 49364878930 (don-kho, 07/12/2026): `No module named pytest`.
 
