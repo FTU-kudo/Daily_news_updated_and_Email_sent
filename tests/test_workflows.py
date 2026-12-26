@@ -139,6 +139,39 @@ def test_daily_news_cho_phep_chay_lai_tung_phien_va_ghi_log_minh_bach():
         "tên commit phải dùng đúng phiên đã chọn, không suy đoán lại theo giờ chạy muộn"
 
 
+def test_khoi_phuc_phien_kiem_thu_hai_lan_va_deploy():
+    """Workflow khôi phục phải xem trước, kiểm tra sau sửa và không commit sổ test."""
+    bp = _wf("khoi_phuc_phien.yml")
+    trigger = bp.get("on") or bp.get(True)
+    assert trigger["workflow_dispatch"]["inputs"]["ngay"]["required"] is True
+
+    job = bp["jobs"]["khoi-phuc"]
+    steps = job["steps"]
+    ten = [b.get("name", "") for b in steps]
+    i_truoc = ten.index("Kiem thu truoc khi khoi phuc")
+    i_xem = ten.index("Xem truoc thay doi nhan phien")
+    i_apply = ten.index("Gan phien theo gio dang va dung lai PDF")
+    i_sau = ten.index("Kiem thu va soat lai sau khi khoi phuc")
+    assert i_truoc < i_xem < i_apply < i_sau
+    lenh_sau = steps[i_sau].get("run") or ""
+    for bat_buoc in ("pytest", "frontend_test.js", "soat_du_lieu", "kiem_tra_kho"):
+        assert bat_buoc in lenh_sau
+
+    assert job.get("env", {}).get("NGAY_KHOI_PHUC") == "${{ inputs.ngay }}"
+    for buoc in (steps[i_xem], steps[i_apply]):
+        assert "${{ inputs.ngay }}" not in (buoc.get("run") or ""), "input phải đi qua env, không chèn vào shell"
+
+    luu = _buoc(steps, "Luu du lieu va PDF")
+    lenh_luu = luu.get("run") or ""
+    assert "${{ inputs.ngay }}" not in lenh_luu
+    assert "git checkout -- docs/data/_pdf_luu_tru.json" in lenh_luu
+    assert "git push" in lenh_luu
+    deploy = bp["jobs"]["deploy-site"]
+    assert deploy.get("needs") == "khoi-phuc"
+    assert deploy.get("permissions", {}).get("pages") == "write"
+    assert deploy.get("permissions", {}).get("id-token") == "write"
+
+
 def test_workflow_chay_pytest_phai_cai_dat_pytest():
     """Sự cố run 49364878930 (don-kho, 07/12/2026): `No module named pytest`.
 
