@@ -1,7 +1,18 @@
 name: Bao cao tin tuc thi truong hang ngay
 
 on:
-  workflow_dispatch: {}  # kich hoat qua nut "Run workflow" hoac API (cron-job.org: 7h30 = ban sang, 16h30 = ban chieu)
+  workflow_dispatch:
+    inputs:
+      phien:
+        description: "Chon phien: auto = theo gio VN; sang = morning; chieu = afternoon"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - sang
+          - chieu
+  # Cron-job.org van goi API khong kem input: mac dinh auto, 7h30 = sang, 16h30 = chieu.
 
 # Chi cho phep 1 luot chay tai mot thoi diem (tranh 2 luot cung ghi vao kho luu tru)
 concurrency:
@@ -51,6 +62,22 @@ jobs:
       - name: Kiem thu (PDF, kho luu tru, quy trinh)
         run: python -m pytest -q tests/
 
+      - name: Xac dinh phien va cong bo thoi diem chay
+        env:
+          PHIEN_CHON: ${{ inputs.phien || 'auto' }}
+        run: |
+          if [ "$PHIEN_CHON" = "sang" ] || [ "$PHIEN_CHON" = "chieu" ]; then
+            PHIEN_HIEU_LUC="$PHIEN_CHON"
+          elif [ "$(TZ=Asia/Ho_Chi_Minh date +%H)" -lt 12 ]; then
+            PHIEN_HIEU_LUC=sang
+          else
+            PHIEN_HIEU_LUC=chieu
+          fi
+          echo "PHIEN=$PHIEN_HIEU_LUC" >> "$GITHUB_ENV"
+          echo "Lua chon phien: $PHIEN_CHON"
+          echo "Phien duoc ghi nhan: $PHIEN_HIEU_LUC"
+          echo "Thoi diem chay that (VN): $(TZ=Asia/Ho_Chi_Minh date '+%Y-%m-%d %H:%M:%S %Z')"
+
       - name: Buoc 1 - Lay tin, tom tat AI (chua xuat PDF)
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
@@ -89,7 +116,13 @@ jobs:
           if git diff --cached --quiet; then
             echo "Khong co thay doi nao de luu."
           else
-            if [ "$(TZ=Asia/Ho_Chi_Minh date +%H)" -lt 12 ]; then PHIEN_TEN=sang; else PHIEN_TEN=chieu; fi
+            if [ "$PHIEN" = "sang" ] || [ "$PHIEN" = "chieu" ]; then
+              PHIEN_TEN="$PHIEN"
+            elif [ "$(TZ=Asia/Ho_Chi_Minh date +%H)" -lt 12 ]; then
+              PHIEN_TEN=sang
+            else
+              PHIEN_TEN=chieu
+            fi
             git commit -m "Cap nhat ban tin $(TZ=Asia/Ho_Chi_Minh date +%Y-%m-%d) (${PHIEN_TEN})"
             git pull --rebase origin ${{ github.ref_name }}
             git push origin HEAD:${{ github.ref_name }}
