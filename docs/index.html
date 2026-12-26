@@ -2196,9 +2196,10 @@ function moTa(it, hl, opts) {
 /* ------------------------------ Đầu ngày ------------------------------ */
 function gioPhien(has, e) { return has[e] && hhmm(has[e].generated_at) ? hhmm(has[e].generated_at) : ""; }
 
-function sessions(date, has, n, countFiltered) {
+function sessions(date, has, n) {
+  // "Cả ngày" luôn là tổng toàn ngày, không đổi theo bộ lọc phiên/chuyên mục đang bật.
   const defs = [
-    ["", t("seg_day"), (countFiltered === undefined ? n.sang + n.chieu : countFiltered), "", true],
+    ["", t("seg_day"), n.sang + n.chieu, "", true],
     ["sang", t("seg_sang"), n.sang, gioPhien(has, "sang"), !!has.sang],
     ["chieu", t("seg_chieu"), n.chieu, gioPhien(has, "chieu"), !!has.chieu],
   ];
@@ -2225,8 +2226,9 @@ function sessions(date, has, n, countFiltered) {
    vạch mảnh. Giữ nguyên hai control cũ (sessions / regionSwitch) để liên kết và ngữ
    nghĩa không đổi — chỉ khác là chúng được ghép vào cùng một thanh. */
 function dayBar(date, has, n, countFiltered, dem) {
+  // Giữ tham số countFiltered để tương thích các lời gọi cũ; nó không được đổi số tổng ngày.
   return '<div class="daybar">' +
-      sessions(date, has, n, countFiltered) +
+      sessions(date, has, n) +
       '<span class="daybar__split" aria-hidden="true"></span>' +
       regionSwitch(date, dem) +
     "</div>";
